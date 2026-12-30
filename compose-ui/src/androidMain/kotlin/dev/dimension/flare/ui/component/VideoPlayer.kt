@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.view.SurfaceControl
 import android.view.SurfaceView
+import android.view.TextureView
 import android.window.SurfaceSyncGroup
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
@@ -176,6 +177,7 @@ public fun VideoPlayer(
     var started by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
     val route = rememberMediaProxySnapshot(media)
+    val tvPreview = LocalTvNavigation.current && muted && !showControls && !keepScreenOn
     val playback = rememberTimelinePlayback()
     val request =
         remember(media, route) {
@@ -203,7 +205,7 @@ public fun VideoPlayer(
         modifier = modifier.timelineVideoAutoplay(playback, binding, autoPlay && started, request.uri),
     ) {
         if (player == null) {
-            idlePlaceholder()
+            if (tvPreview) loadingPlaceholder() else idlePlaceholder()
         } else {
             val fallbackSizeDp = remember(media, aspectRatio) { fallbackVideoSizeDp(media, aspectRatio) }
             val fallbackAspectRatio = fallbackSizeDp?.aspectRatioOrNull()
@@ -216,7 +218,7 @@ public fun VideoPlayer(
                 var surfaceGeneration by remember { mutableIntStateOf(0) }
                 var surfaceAspectRatio by remember { mutableStateOf(resolvedAspectRatio ?: fallbackAspectRatio) }
                 val needsSurfaceRecreation =
-                    resolvedAspectRatio != null &&
+                    !tvPreview && resolvedAspectRatio != null &&
                         player.playWhenReady &&
                         shouldRecreateSurfaceForAspectRatio(surfaceAspectRatio, resolvedAspectRatio)
                 SideEffect {
@@ -239,13 +241,38 @@ public fun VideoPlayer(
                             .let { if (onClick != null) it.combinedClickable(onClick = onClick, onLongClick = onLongClick) else it }
                             .let { if (keepScreenOn) it.keepScreenOn() else it }
                             .let { if (aspectRatio != null && effectiveVideoSizeDp == null) it.aspectRatio(aspectRatio) else it }
-                    VideoSurfaceView(player = player, modifier = playerModifier)
+                    if (tvPreview) {
+                        VideoTextureView(player = player, modifier = playerModifier.fillMaxSize())
+                    } else {
+                        VideoSurfaceView(player = player, modifier = playerModifier)
+                    }
                     if (coverSurface) {
                         Box(Modifier.fillMaxSize()) { loadingPlaceholder() }
                     } else if (remainingTimeContent != null) {
                         VideoCountdown(player, remainingTimeContent)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** TV thumbnail only: composited texture avoids the transient SurfaceView
+ * hole-punch while the old poster covers startup. Fullscreen keeps SurfaceView. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun VideoTextureView(player: Player, modifier: Modifier = Modifier) {
+    var texture by remember { mutableStateOf<TextureView?>(null) }
+    AndroidView(
+        factory = { TextureView(it).apply { isOpaque = false } },
+        modifier = modifier,
+        update = { texture = it },
+    )
+    texture?.let { view ->
+        DisposableEffect(player, view) {
+            if (player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) player.setVideoTextureView(view)
+            onDispose {
+                if (player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) player.clearVideoTextureView(view)
             }
         }
     }

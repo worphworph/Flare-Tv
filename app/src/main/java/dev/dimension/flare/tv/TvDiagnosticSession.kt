@@ -20,6 +20,39 @@ internal object TvDiagnosticSession {
         private set
     var pairingCode by mutableStateOf<String?>(null)
         private set
+    var paired by mutableStateOf(false)
+        private set
+    private var pairedToken: String? = null
+    private fun pairingFile(context: Context) = AtomicFile(context.noBackupFilesDir.resolve("tv-diagnostic-pairing"))
+    fun loadPairing(context: Context) {
+        pairedToken = runCatching { pairingFile(context).readFully().decodeToString() }
+            .getOrNull()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+        paired = pairedToken != null
+    }
+    fun credential(): String? = pairedToken ?: pairingCode
+    fun pair(context: Context): String? {
+        if (!active() || paired || pairingCode == null) return null
+        val token = ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val file = pairingFile(context)
+        val out = runCatching { file.startWrite() }.getOrNull() ?: return null
+        try {
+            out.write(token.encodeToByteArray())
+            file.finishWrite(out)
+        } catch (_: Exception) {
+            file.failWrite(out)
+            return null
+        }
+        pairedToken = token
+        paired = true
+        pairingCode = null
+        return token
+    }
+    fun forgetPairing(context: Context) {
+        stop(context)
+        pairingFile(context).delete()
+        pairedToken = null
+        paired = false
+    }
     var frameWindow: Window? = null
         private set
     fun attachFrameWindow(window: Window?) { frameWindow = window }
@@ -31,8 +64,9 @@ internal object TvDiagnosticSession {
 
     fun start(context: Context) {
         stop(context)
+        loadPairing(context)
         startedAt = SystemClock.elapsedRealtime()
-        pairingCode = SecureRandom().nextInt(100_000_000).toString().padStart(8, '0')
+        pairingCode = if (paired) null else SecureRandom().nextInt(100_000_000).toString().padStart(8, '0')
         enabled = true
         val app = context.applicationContext
         expiry = Runnable { stop(app) }.also { handler.postDelayed(it, TvDiagnosticPolicy.SESSION_MILLIS) }

@@ -148,9 +148,17 @@ internal fun SettingsScreen(
                     supportingContent = {
                         val code = TvDiagnosticSession.pairingCode
                         Text(text = if (code != null) stringResource(R.string.tv_diagnostics_code, code)
+                            else if (TvDiagnosticSession.paired) stringResource(R.string.tv_diagnostics_paired_status)
                             else stringResource(R.string.tv_diagnostics_description))
                     },
                 )
+                if (TvDiagnosticSession.paired) {
+                    SegmentedListItem(
+                        onClick = { TvDiagnosticSession.forgetPairing(context) },
+                        shapes = ListItemDefaults.single(),
+                        content = { Text(stringResource(R.string.tv_diagnostics_forget_pairing)) },
+                    )
+                }
             }
             if (LocalTvNavigation.current) {
                 SegmentedListItem(

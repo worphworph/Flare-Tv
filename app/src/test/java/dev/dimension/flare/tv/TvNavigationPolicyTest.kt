@@ -75,4 +75,20 @@ class TvNavigationPolicyTest {
         assertFalse(TvVideoDuration.previewEnabled(true, false, true))
         assertTrue(TvVideoDuration.previewEnabled(false, true, false))
     }
+
+    @Test fun tvPlainModeUsesOneColumnAndCardHeightsAreStable() {
+        assertTrue(TvLanePolicy.useSingleColumn(true, true))
+        assertFalse(TvLanePolicy.useSingleColumn(true, false))
+        assertFalse(TvLanePolicy.useSingleColumn(false, true))
+        assertEquals(174, TvLanePolicy.compactCardHeight(true))
+        assertEquals(220, TvLanePolicy.compactCardHeight(false))
+    }
+
+    @Test fun compactMediaRespectsContentWarningsAndSensitivity() {
+        assertFalse(TvLanePolicy.showCompactMedia(false, false, false, true))
+        assertFalse(TvLanePolicy.showCompactMedia(true, true, false, true))
+        assertFalse(TvLanePolicy.showCompactMedia(true, false, true, false))
+        assertTrue(TvLanePolicy.showCompactMedia(true, false, true, true))
+        assertTrue(TvLanePolicy.showCompactMedia(true, false, false, false))
+    }
 }

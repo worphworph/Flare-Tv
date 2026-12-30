@@ -51,6 +51,7 @@ import dev.dimension.flare.ui.component.platform.PlatformText
 import dev.dimension.flare.ui.component.platform.PlatformTextStyle
 import dev.dimension.flare.ui.component.scaledAvatarSize
 import dev.dimension.flare.ui.model.UiTimelineV2
+import dev.dimension.flare.ui.model.asTimelinePostItem
 import dev.dimension.flare.ui.strings.ComposeUiString
 import dev.dimension.flare.ui.strings.composeString
 import dev.dimension.flare.ui.theme.PlatformContentColor
@@ -99,7 +100,12 @@ public fun LazyStaggeredGridScope.status(
                     .then(if (navigation != null && focusKey != null) Modifier.onPreviewKeyEvent { event ->
                         navigation.handleKey(focusKey, event.key, event.type)
                     } else Modifier)
-                if (mode == TimelineDisplayMode.Gallery && item?.isPaginationGap != true) {
+                val tvPost = if (navigation != null && mode != TimelineDisplayMode.Gallery) {
+                    item?.asTimelinePostItem()?.takeIf { it.presentation.notificationKey == null }
+                } else null
+                if (tvPost != null) {
+                    TvTimelineCard(tvPost, requester, itemModifier)
+                } else if (mode == TimelineDisplayMode.Gallery && item?.isPaginationGap != true) {
                     GalleryTimelineItem(item = item, modifier = itemModifier, placeholderVariant = index)
                 } else {
                     AdaptiveCard(

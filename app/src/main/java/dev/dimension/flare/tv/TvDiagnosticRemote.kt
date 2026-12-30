@@ -1,5 +1,6 @@
 package dev.dimension.flare.tv
 
+import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit
 /** Actual app-window D-pad events; no system injection or ADB. */
 internal class TvDiagnosticRemote(
     code: String,
+    private val context: Context,
     private val capture: () -> JSONObject?,
     private val hasVisibleWindow: () -> Boolean,
 ) : Closeable {
@@ -30,6 +32,11 @@ internal class TvDiagnosticRemote(
     private fun error(value: String) = JSONObject().put("error", value)
 
     private fun handle(request: String): JSONObject {
+        if (request == "PAIR") {
+            val token = onMain { TvDiagnosticSession.pair(context) } ?: return error("pairing_unavailable")
+            server.rotateCredential(token)
+            return JSONObject().put("token", token)
+        }
         if (request == "SNAPSHOT") return onMain { capture() } ?: error("inactive_or_no_visible_window")
         if (request.startsWith("HOLD ")) {
             val hold = TvDiagnosticPolicy.parseHold(request) ?: return error("invalid_hold")

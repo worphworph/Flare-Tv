@@ -31,6 +31,11 @@ class TvDiagnosticTcpServerTest {
             assertEquals("SNAPSHOT", request("AUTH 01234567 SNAPSHOT"))
             assertEquals("KEY 19,20,22", request("AUTH 01234567 KEY 19,20,22"))
             assertEquals(2, dispatches.get())
+            val token = "ab".repeat(32)
+            server.rotateCredential(token)
+            assertEquals("""{"error":"unauthorized"}""", request("AUTH 01234567 SNAPSHOT"))
+            assertEquals("KEY 19,20,22", request("AUTH $token KEY 19,20,22"))
+            assertEquals(3, dispatches.get())
         }
     }
 }

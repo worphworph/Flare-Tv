@@ -56,6 +56,7 @@ import dev.dimension.flare.data.model.TimelineDisplayMode
 import dev.dimension.flare.ui.common.plus
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.LocalTvNavigation
+import dev.dimension.flare.ui.component.LocalTvRailFocus
 import dev.dimension.flare.ui.component.LocalTimelinePlayback
 import dev.dimension.flare.ui.component.TimelinePlaybackCoordinator
 import dev.dimension.flare.ui.theme.PlatformTheme
@@ -112,8 +113,11 @@ public fun LazyStatusVerticalStaggeredGrid(
         snapshotFlow { state.layoutInfo.viewportSize.width }
             .distinctUntilChanged()
     }.collectAsState(0)
+    val tv = LocalTvNavigation.current
     val effectiveColumns =
-        if (isGallery) {
+        if (TvLanePolicy.useSingleColumn(tv, effectiveMode == TimelineDisplayMode.Plain)) {
+            StaggeredGridCells.Fixed(1)
+        } else if (isGallery) {
             TimelineGalleryGridCells
         } else {
             columns
@@ -145,9 +149,9 @@ public fun LazyStatusVerticalStaggeredGrid(
             else -> 2.dp
         }
     val playbackScope = rememberCoroutineScope()
-    val tvNavigation = remember(state, playbackScope) { TvGridNavigation(state, playbackScope) }
+    val railFocus = LocalTvRailFocus.current
+    val tvNavigation = remember(state, playbackScope, railFocus) { TvGridNavigation(state, playbackScope, railFocus) }
     DisposableEffect(tvNavigation) { onDispose { tvNavigation.cancelHold() } }
-    val tv = LocalTvNavigation.current
     val readingFocus = remember { FocusRequester() }
     var readingJob by remember { mutableStateOf<Job?>(null) }
     var readingFocused by remember { mutableStateOf(false) }

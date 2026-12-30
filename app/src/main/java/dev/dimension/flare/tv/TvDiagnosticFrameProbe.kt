@@ -8,6 +8,17 @@ import org.json.JSONObject
 /** Bounded render timing for a single explicitly requested directional test. */
 internal class TvDiagnosticFrameProbe(private val window: Window, private val main: Handler, private val expiryMs: Long = 900L) {
     private val samples = ArrayList<Double>(60)
+    private val phases = linkedMapOf(
+        "layoutMeasure" to FrameMetrics.LAYOUT_MEASURE_DURATION,
+        "draw" to FrameMetrics.DRAW_DURATION,
+        "sync" to FrameMetrics.SYNC_DURATION,
+        "commandIssue" to FrameMetrics.COMMAND_ISSUE_DURATION,
+        "swap" to FrameMetrics.SWAP_BUFFERS_DURATION,
+        "unknownDelay" to FrameMetrics.UNKNOWN_DELAY_DURATION,
+        "animation" to FrameMetrics.ANIMATION_DURATION,
+        "input" to FrameMetrics.INPUT_HANDLING_DURATION,
+    )
+    private val phaseSamples = phases.keys.associateWith { ArrayList<Double>() }
     private var dropped = 0
     private var running = false
     private val refreshHz = window.decorView.display?.refreshRate?.toDouble()?.takeIf { it > 0 } ?: 60.0
@@ -15,7 +26,13 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropCount ->
         if (running) {
             val time = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-            if (time >= 0L && samples.size < 180) samples.add(time / 1_000_000.0)
+            if (time >= 0L && samples.size < 180) {
+                samples.add(time / 1_000_000.0)
+                phases.forEach { (name, metric) ->
+                    val value = metrics.getMetric(metric)
+                    if (value >= 0) phaseSamples.getValue(name).add(value / 1_000_000.0)
+                }
+            }
             dropped += dropCount
         }
     }
@@ -43,4 +60,15 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
         .put("overBudget", samples.count { it > budgetMs })
         .put("maxMs", samples.maxOrNull() ?: JSONObject.NULL)
         .put("droppedMetricCallbacks", dropped)
+        .put("phases", JSONObject().also { result ->
+            phaseSamples.forEach { (name, values) ->
+                if (values.isNotEmpty()) {
+                    val ordered = values.sorted()
+                    result.put(name, JSONObject()
+                        .put("meanMs", values.average())
+                        .put("p95Ms", ordered[((ordered.size - 1) * 0.95).toInt()])
+                        .put("maxMs", ordered.last()))
+                }
+            }
+        })
 }

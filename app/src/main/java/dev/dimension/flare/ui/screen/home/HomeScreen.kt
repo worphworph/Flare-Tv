@@ -89,6 +89,7 @@ import dev.dimension.flare.ui.component.FullScreenDialogOverlayHost
 import dev.dimension.flare.ui.component.InAppNotificationComponent
 import dev.dimension.flare.ui.component.LocalDisplayCornerRadii
 import dev.dimension.flare.ui.component.LocalTvNavigation
+import dev.dimension.flare.ui.component.LocalTvRailFocus
 import dev.dimension.flare.ui.component.LocalFullScreenDialogOverlayHost
 import dev.dimension.flare.ui.component.NavigationSuiteScaffold2
 import dev.dimension.flare.ui.component.NavigationSuiteScope2
@@ -134,6 +135,7 @@ import java.text.BreakIterator
 internal fun HomeScreen(afterInit: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val tv = LocalTvNavigation.current
+    val tvRailFocus = remember { FocusRequester() }
     var tvChoices by remember { mutableStateOf<List<TvAccountAction>?>(null) }
     val state by producePresenter { presenter(uriHandler = uriHandler) }
     // The presenter is retained by a ViewModel, so keep its UI-owned handler current.
@@ -245,6 +247,7 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                 LocalDisplayCornerRadii provides displayCornerRadii,
                 LocalUriHandler provides homeUriHandler,
                 LocalScrollToTopRegistry provides state.scrollToTopRegistry,
+                LocalTvRailFocus provides tvRailFocus.takeIf { tv },
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     NavigationSuiteScaffold2(
@@ -357,24 +360,24 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                         },
                         navigationSuiteItems = {
                             if (tv && state.wideNavigationRailState.currentValue == WideNavigationRailValue.Collapsed) {
-                                tvRailItem(currentBackStackKey is Route.Home, R.string.home_tab_home_title, FontAwesomeIcons.Solid.House) {
+                                tvRailItem(currentBackStackKey is Route.Home, R.string.home_tab_home_title, FontAwesomeIcons.Solid.House, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Home }) {
                                     if (currentBackStackKey is Route.Home) state.scrollToTopRegistry.scrollToTop()
                                     else state.navigate(Route.Home)
                                 }
-                                tvRailItem(followingChoices.any { it.route == currentBackStackKey }, R.string.following_title, FontAwesomeIcons.Solid.Users, followingChoices.isNotEmpty()) {
+                                tvRailItem(followingChoices.any { it.route == currentBackStackKey }, R.string.following_title, FontAwesomeIcons.Solid.Users, followingChoices.isNotEmpty(), focus = tvRailFocus.takeIf { followingChoices.any { choice -> choice.route == currentBackStackKey } }) {
                                     chooseTvAccount(followingChoices)
                                 }
                                 if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Discover)) {
-                                    tvRailItem(currentBackStackKey is Route.Discover, R.string.home_tab_discover_title, FontAwesomeIcons.Solid.MagnifyingGlass) {
+                                    tvRailItem(currentBackStackKey is Route.Discover, R.string.home_tab_discover_title, FontAwesomeIcons.Solid.MagnifyingGlass, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Discover }) {
                                         state.navigate(Route.Discover)
                                     }
                                 }
                                 if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Notifications)) {
-                                    tvRailItem(currentBackStackKey is Route.Notification, R.string.home_tab_notifications_title, FontAwesomeIcons.Solid.Bell) {
+                                    tvRailItem(currentBackStackKey is Route.Notification, R.string.home_tab_notifications_title, FontAwesomeIcons.Solid.Bell, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Notification }) {
                                         state.navigate(Route.Notification)
                                     }
                                 }
-                                tvRailItem(bookmarkChoices.any { it.route == currentBackStackKey }, R.string.home_tab_bookmarks_title, FontAwesomeIcons.Solid.Bookmark, bookmarkChoices.isNotEmpty()) {
+                                tvRailItem(bookmarkChoices.any { it.route == currentBackStackKey }, R.string.home_tab_bookmarks_title, FontAwesomeIcons.Solid.Bookmark, bookmarkChoices.isNotEmpty(), focus = tvRailFocus.takeIf { bookmarkChoices.any { choice -> choice.route == currentBackStackKey } }) {
                                     chooseTvAccount(bookmarkChoices)
                                 }
                                 tvRailItem(false, R.string.tv_more, FontAwesomeIcons.Solid.EllipsisVertical) { state.openDrawer() }
@@ -769,12 +772,14 @@ private fun NavigationSuiteScope2.tvRailItem(
     title: Int,
     icon: ImageVector,
     enabled: Boolean = true,
+    focus: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     item(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
+        modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier,
         icon = { FAIcon(icon, contentDescription = stringResource(title)) },
         label = { Text(stringResource(title)) },
     )

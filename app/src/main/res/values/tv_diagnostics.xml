@@ -9,4 +9,6 @@
     <string name="tv_profile">Profile</string>
     <string name="tv_more">More</string>
     <string name="tv_choose_account">Choose account</string>
+    <string name="tv_diagnostics_paired_status">Local client paired. Starting a session no longer needs a code.</string>
+    <string name="tv_diagnostics_forget_pairing">Forget local diagnostic pairing</string>
 </resources>

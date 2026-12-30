@@ -20,9 +20,9 @@ class TvDiagnosticService : AccessibilityService() {
     private fun updateRemote() {
         remote?.close()
         remote = null
-        val code = TvDiagnosticSession.pairingCode
+        val code = TvDiagnosticSession.credential()
         if (TvDiagnosticSession.enabled && code != null) {
-            remote = TvDiagnosticRemote(code, ::captureVisibleTree, ::hasVisibleWindow).also { it.start() }
+            remote = TvDiagnosticRemote(code, applicationContext, ::captureVisibleTree, ::hasVisibleWindow).also { it.start() }
         }
     }
 

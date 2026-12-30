@@ -11,15 +11,17 @@ import java.security.MessageDigest
 /**
  * A session-scoped TCP transport, bound exclusively to 127.0.0.1.
  * No LAN listener, file export, or changes to Android permissions.
- * A fresh, eight-digit code is required for each request. Five failed
+ * An initial eight-digit code or the paired client token is required for each request. Five failed
  * attempts close the listener until the owner deliberately starts another session.
  */
 internal class TvDiagnosticTcpServer(
-    private val code: String,
+    code: String,
     private val port: Int = 38471,
     private val onListening: (Int) -> Unit = {},
     private val handler: (String) -> String,
 ) : Closeable {
+    @Volatile private var credential = code
+    fun rotateCredential(token: String) { credential = token }
     @Volatile private var closed = false
     @Volatile private var listener: ServerSocket? = null
     @Volatile private var client: Socket? = null
@@ -44,7 +46,7 @@ internal class TvDiagnosticTcpServer(
                                 val line = readLine(socket.getInputStream()) ?: return@connection
                                 val parts = line.split(' ', limit = 3)
                                 val authorized = parts.size == 3 && parts[0] == "AUTH" &&
-                                    MessageDigest.isEqual(code.toByteArray(Charsets.US_ASCII), parts[1].toByteArray(Charsets.US_ASCII))
+                                    MessageDigest.isEqual(credential.toByteArray(Charsets.US_ASCII), parts[1].toByteArray(Charsets.US_ASCII))
                                 val response = if (authorized && !closed) {
                                     handler(parts[2])
                                 } else {

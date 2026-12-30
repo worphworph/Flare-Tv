@@ -29,6 +29,13 @@ public data class TvLaneItem(public val index: Int, public val lane: Int, public
 }
 
 public object TvLanePolicy {
+    public fun useSingleColumn(tv: Boolean, plain: Boolean): Boolean = tv && plain
+
+    public fun compactCardHeight(single: Boolean): Int = if (single) 174 else 220
+
+    public fun showCompactMedia(showMedia: Boolean, warningHidden: Boolean, sensitive: Boolean, showSensitive: Boolean): Boolean =
+        showMedia && !warningHidden && (!sensitive || showSensitive)
+
     public fun vertical(items: List<TvLaneItem>, index: Int, lane: Int, down: Boolean): TvLaneItem? =
         if (down) items.filter { it.lane == lane && it.index > index }.minByOrNull { it.index }
         else items.filter { it.lane == lane && it.index < index }.maxByOrNull { it.index }
@@ -110,6 +117,7 @@ internal val LocalTvPostFocused = staticCompositionLocalOf<MutableState<Boolean>
 internal class TvGridNavigation(
     private val state: LazyStaggeredGridState,
     private val scope: CoroutineScope,
+    private val railFocus: FocusRequester? = null,
 ) {
     private val requesters = mutableMapOf<Any, FocusRequester>()
     private var moving: Job? = null
@@ -237,7 +245,10 @@ internal class TvGridNavigation(
             pending = key // coalesce key repeats rather than lose every second press
             return true
         }
-        if (key == Key.DirectionLeft && current.lane == 0) return false
+        if (key == Key.DirectionLeft && current.lane == 0) {
+            horizontalPair = null
+            return runCatching { railFocus?.requestFocus() == true }.getOrDefault(false)
+        }
         if (key == Key.DirectionUp && !state.canScrollBackward &&
             TvLanePolicy.vertical(items(), current.index, current.lane, false) == null) return false
         moving = scope.launch {

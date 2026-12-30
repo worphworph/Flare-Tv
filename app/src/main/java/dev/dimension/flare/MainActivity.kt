@@ -45,7 +45,10 @@ class MainActivity : ComponentActivity() {
         ComposeUiFlags.isMediaQueryIntegrationEnabled = true
         ComposeRuntimeFlags.isLinkBufferComposerEnabled = true
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DEBUG && !TvDiagnosticSession.enabled) TvDiagnosticSession.clear(this)
+        if (BuildConfig.DEBUG && !TvDiagnosticSession.enabled) {
+            TvDiagnosticSession.loadPairing(this)
+            TvDiagnosticSession.clear(this)
+        }
         setContent {
             val wifiState by wifiStateFlow.collectAsState(false)
             CompositionLocalProvider(
