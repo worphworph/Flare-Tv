@@ -24,6 +24,7 @@ internal fun EntryProviderScope<NavKey>.settingsSelectEntryBuilder(
             ),
     ) {
         SettingsScreen(
+            toTabSettings = { navigate(Route.TabSettings) },
             toProxy = { navigate(Route.Settings.Proxy) },
             toAccounts = {
                 navigate(Route.Settings.Accounts)

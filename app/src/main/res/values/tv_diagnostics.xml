@@ -5,4 +5,7 @@
     <string name="tv_diagnostics_start">Start TV diagnostics (4 hours)</string>
     <string name="tv_diagnostics_stop">Stop TV diagnostics</string>
     <string name="tv_diagnostics_accessibility">Enable Flare TV accessibility service</string>
+    <string name="tv_profile">Profile</string>
+    <string name="tv_more">More</string>
+    <string name="tv_choose_account">Choose account</string>
 </resources>

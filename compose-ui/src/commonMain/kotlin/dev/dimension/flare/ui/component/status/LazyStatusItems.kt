@@ -17,6 +17,13 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +84,19 @@ public fun LazyStaggeredGridScope.status(
                         original
                     }
                 val mode = LocalEffectiveTimelineDisplayMode.current
-                val itemModifier = item?.let { Modifier.testTag("timeline-item:${it.stableItemKey}") } ?: Modifier
+                val navigation = LocalTvGridNavigation.current.takeIf {
+                    detailStatusKey == null && (item is UiTimelineV2.Post || item is UiTimelineV2.TimelinePostItem)
+                }
+                val requester = remember(item?.stableItemKey) { FocusRequester() }
+                val focusKey = item?.stableItemKey
+                DisposableEffect(navigation, focusKey, requester) {
+                    if (focusKey != null) navigation?.register(focusKey, requester)
+                    onDispose { if (focusKey != null) navigation?.unregister(focusKey, requester) }
+                }
+                val itemModifier = (item?.let { Modifier.testTag("timeline-item:${it.stableItemKey}") } ?: Modifier)
+                    .then(if (navigation != null && focusKey != null) Modifier.onPreviewKeyEvent { event ->
+                        event.type == KeyEventType.KeyDown && navigation.move(focusKey, event.key)
+                    } else Modifier)
                 if (mode == TimelineDisplayMode.Gallery && item?.isPaginationGap != true) {
                     GalleryTimelineItem(item = item, modifier = itemModifier, placeholderVariant = index)
                 } else {
@@ -90,6 +109,7 @@ public fun LazyStaggeredGridScope.status(
                         totalCount = itemCount,
                         respectTimelineMode = true,
                         content = {
+                            CompositionLocalProvider(LocalTvPostFocus provides requester.takeIf { navigation != null }) {
                             StatusItem(
                                 item,
                                 detailStatusKey = detailStatusKey,
@@ -114,6 +134,7 @@ public fun LazyStaggeredGridScope.status(
 //                            }
 //                            .background(MaterialTheme.colorScheme.background),
                             )
+                            }
                         },
                     )
                 }

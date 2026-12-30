@@ -44,6 +44,7 @@ import dev.dimension.flare.BuildConfig
 import dev.dimension.flare.R
 import dev.dimension.flare.tv.TvDiagnosticSession
 import dev.dimension.flare.ui.component.BackButton
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
@@ -85,6 +86,7 @@ internal fun SettingsDetailPlaceholder(modifier: Modifier = Modifier) {
 @Composable
 internal fun SettingsScreen(
     toAccounts: () -> Unit,
+    toTabSettings: () -> Unit,
     toProxy: () -> Unit,
     toPlugins: () -> Unit,
     toAppearanceTheme: () -> Unit,
@@ -144,6 +146,14 @@ internal fun SettingsScreen(
                         Text(text = stringResource(if (TvDiagnosticSession.enabled) R.string.tv_diagnostics_stop else R.string.tv_diagnostics_start))
                     },
                     supportingContent = { Text(text = stringResource(R.string.tv_diagnostics_description)) },
+                )
+            }
+            if (LocalTvNavigation.current) {
+                SegmentedListItem(
+                    onClick = toTabSettings,
+                    shapes = ListItemDefaults.single(),
+                    content = { Text(stringResource(R.string.edit_tab_title)) },
+                    leadingContent = { FAIcon(FontAwesomeIcons.Solid.TableList, contentDescription = null) },
                 )
             }
             SegmentedListItem(

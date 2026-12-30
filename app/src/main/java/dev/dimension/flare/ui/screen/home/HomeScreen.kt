@@ -6,6 +6,13 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +61,10 @@ import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
 import compose.icons.fontawesomeicons.solid.Bars
 import compose.icons.fontawesomeicons.solid.Bell
+import compose.icons.fontawesomeicons.solid.Bookmark
+import compose.icons.fontawesomeicons.solid.Users
+import compose.icons.fontawesomeicons.solid.User
+import compose.icons.fontawesomeicons.solid.EllipsisVertical
 import compose.icons.fontawesomeicons.solid.ClockRotateLeft
 import compose.icons.fontawesomeicons.solid.Gear
 import compose.icons.fontawesomeicons.solid.House
@@ -76,6 +88,7 @@ import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FullScreenDialogOverlayHost
 import dev.dimension.flare.ui.component.InAppNotificationComponent
 import dev.dimension.flare.ui.component.LocalDisplayCornerRadii
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalFullScreenDialogOverlayHost
 import dev.dimension.flare.ui.component.NavigationSuiteScaffold2
 import dev.dimension.flare.ui.component.NavigationSuiteScope2
@@ -85,6 +98,7 @@ import dev.dimension.flare.ui.component.TopLevelBackStack
 import dev.dimension.flare.ui.component.platform.isBigScreen
 import dev.dimension.flare.ui.component.rememberDisplayCornerRadii
 import dev.dimension.flare.ui.model.UiProfile
+import dev.dimension.flare.ui.model.UiStrings
 import dev.dimension.flare.ui.model.asText
 import dev.dimension.flare.ui.model.asType
 import dev.dimension.flare.ui.model.map
@@ -119,6 +133,8 @@ import java.text.BreakIterator
 @Composable
 internal fun HomeScreen(afterInit: () -> Unit) {
     val uriHandler = LocalUriHandler.current
+    val tv = LocalTvNavigation.current
+    var tvChoices by remember { mutableStateOf<List<TvAccountAction>?>(null) }
     val state by producePresenter { presenter(uriHandler = uriHandler) }
     // The presenter is retained by a ViewModel, so keep its UI-owned handler current.
     SideEffect {
@@ -171,6 +187,29 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                 )
             val topLevelBackStack = state.topLevelBackStack.takeSuccess()
             val currentBackStackKey = topLevelBackStack?.currentKey
+            val accountItems = state.secondaryTabsState.takeSuccess().orEmpty()
+            val profileChoices = accountItems.mapNotNull { account ->
+                account.user.takeSuccess()?.takeIf { account.tabs.any { it.title == UiStrings.Me } }?.let { user ->
+                    TvAccountAction(user.handle.display, Route.Profile.User(AccountType.Specific(account.accountKey), user.key))
+                }
+            }
+            val followingChoices = accountItems.mapNotNull { account ->
+                account.user.takeSuccess()?.takeIf { account.tabs.any { it.title == UiStrings.Me } }?.let { user ->
+                    TvAccountAction(user.handle.display, Route.Profile.Following(AccountType.Specific(account.accountKey), user.key))
+                }
+            }
+            val bookmarkChoices = accountItems.mapNotNull { account ->
+                val route = account.tabs.firstOrNull { it.title == UiStrings.Bookmark }?.let(::getDirection)
+                val user = account.user.takeSuccess()
+                if (route != null && user != null) TvAccountAction(user.handle.display, route) else null
+            }
+            val chooseTvAccount: (List<TvAccountAction>) -> Unit = { choices ->
+                when (choices.size) {
+                    0 -> state.openDrawer()
+                    1 -> state.navigate(choices.single().route)
+                    else -> tvChoices = choices
+                }
+            }
             val underlyingBackStackKey =
                 topLevelBackStack?.backStack?.let { stack ->
                     stack.getOrNull(stack.lastIndex - 1)
@@ -190,7 +229,7 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                     isBigScreen = isBigScreen(),
                 )
             val showPhoneFab =
-                state.canComposeState.takeSuccess() == true &&
+                !tv && state.canComposeState.takeSuccess() == true &&
                     (currentBackStackKey is Route.Home || isOpeningComposeFromHome) &&
                     !isComposeFabTargetVisible
             val homeUriHandler =
@@ -227,7 +266,8 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                             if (layoutType == NavigationSuiteType.NavigationRail) {
                                 IconButton(
                                     onClick = {
-                                        state.openDrawer()
+                                        if (tv && profileChoices.isNotEmpty()) chooseTvAccount(profileChoices)
+                                        else state.openDrawer()
                                     },
                                     modifier =
                                         Modifier
@@ -235,13 +275,19 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                                                 horizontal = 24.dp,
                                             ).padding(top = 12.dp, bottom = 4.dp),
                                 ) {
-                                    FAIcon(
-                                        imageVector = FontAwesomeIcons.Solid.Bars,
-                                        contentDescription = stringResource(R.string.open_navigation_menu),
-                                    )
+                                    if (tv) {
+                                        val account = accountItems.singleOrNull()?.user?.takeSuccess()
+                                        if (account != null) DrawerAccountAvatar(account)
+                                        else FAIcon(FontAwesomeIcons.Solid.User, contentDescription = stringResource(R.string.tv_profile))
+                                    } else {
+                                        FAIcon(
+                                            imageVector = FontAwesomeIcons.Solid.Bars,
+                                            contentDescription = stringResource(R.string.open_navigation_menu),
+                                        )
+                                    }
                                 }
 
-                                if (layoutType == NavigationSuiteType.NavigationRail &&
+                                if (!tv && layoutType == NavigationSuiteType.NavigationRail &&
                                     state.canComposeState.takeSuccess() == true
                                 ) {
                                     SharedTransitionLayout {
@@ -310,6 +356,29 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                             }
                         },
                         navigationSuiteItems = {
+                            if (tv && state.wideNavigationRailState.currentValue == WideNavigationRailValue.Collapsed) {
+                                tvRailItem(currentBackStackKey is Route.Home, R.string.home_tab_home_title, FontAwesomeIcons.Solid.House) {
+                                    if (currentBackStackKey is Route.Home) state.scrollToTopRegistry.scrollToTop()
+                                    else state.navigate(Route.Home)
+                                }
+                                tvRailItem(followingChoices.any { it.route == currentBackStackKey }, R.string.following_title, FontAwesomeIcons.Solid.Users, followingChoices.isNotEmpty()) {
+                                    chooseTvAccount(followingChoices)
+                                }
+                                if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Discover)) {
+                                    tvRailItem(currentBackStackKey is Route.Discover, R.string.home_tab_discover_title, FontAwesomeIcons.Solid.MagnifyingGlass) {
+                                        state.navigate(Route.Discover)
+                                    }
+                                }
+                                if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Notifications)) {
+                                    tvRailItem(currentBackStackKey is Route.Notification, R.string.home_tab_notifications_title, FontAwesomeIcons.Solid.Bell) {
+                                        state.navigate(Route.Notification)
+                                    }
+                                }
+                                tvRailItem(bookmarkChoices.any { it.route == currentBackStackKey }, R.string.home_tab_bookmarks_title, FontAwesomeIcons.Solid.Bookmark, bookmarkChoices.isNotEmpty()) {
+                                    chooseTvAccount(bookmarkChoices)
+                                }
+                                tvRailItem(false, R.string.tv_more, FontAwesomeIcons.Solid.EllipsisVertical) { state.openDrawer() }
+                            } else if (!tv) {
                             tabs.forEach { tab ->
                                 item(
                                     selected = currentRoute == tab.route,
@@ -356,8 +425,14 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                                         },
                                 )
                             }
+                            }
                         },
                         secondaryItems = {
+                            if (tv && state.canComposeState.takeSuccess() == true) {
+                                tvRailItem(currentRoute is Route.Compose.New, R.string.compose_title, FontAwesomeIcons.Solid.Pen) {
+                                    state.navigate(Route.Compose.New)
+                                }
+                            }
                             if (layoutType != NavigationSuiteType.NavigationBar) {
                                 item(
                                     selected = currentRoute is Route.DraftBox,
@@ -584,6 +659,25 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                             onBack = state::goBack,
                         )
                     }
+                    if (tv) tvChoices?.let { choices ->
+                        val first = remember { FocusRequester() }
+                        AlertDialog(
+                            onDismissRequest = { tvChoices = null },
+                            title = { Text(text = stringResource(R.string.tv_choose_account)) },
+                            text = {
+                                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    choices.forEachIndexed { index, choice ->
+                                        TextButton(
+                                            modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                                            onClick = { tvChoices = null; state.navigate(choice.route) },
+                                        ) { Text(choice.label) }
+                                    }
+                                }
+                            },
+                            confirmButton = {},
+                        )
+                        LaunchedEffect(choices) { runCatching { first.requestFocus() } }
+                    }
                     fullScreenDialogOverlayHost.overlayContent?.invoke()
                     InAppNotificationComponent(
                         modifier = Modifier.align(Alignment.TopCenter),
@@ -665,6 +759,25 @@ private fun DrawerAccountAvatar(user: UiProfile) {
             maxLines = 1,
         )
     }
+}
+
+private data class TvAccountAction(val label: String, val route: Route)
+
+@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
+private fun NavigationSuiteScope2.tvRailItem(
+    selected: Boolean,
+    title: Int,
+    icon: ImageVector,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    item(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        icon = { FAIcon(icon, contentDescription = stringResource(title)) },
+        label = { Text(stringResource(title)) },
+    )
 }
 
 private fun getDirection(data: SecondaryTabsPresenter.Tab): Route? =

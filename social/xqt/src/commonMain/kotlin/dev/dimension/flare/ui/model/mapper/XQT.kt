@@ -670,6 +670,7 @@ internal fun Tweet.renderStatus(
                                         ?.maxByOrNull { it.bitrate ?: 0 }
                                         ?.url ?: "",
                                 thumbnailUrl = media.mediaUrlHttps,
+                                durationMillis = media.videoInfo?.durationMillis,
                                 height = media.originalInfo.height.toFloat(),
                                 width = media.originalInfo.width.toFloat(),
                                 description = media.ext_alt_text,

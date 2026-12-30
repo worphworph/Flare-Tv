@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -509,6 +511,9 @@ private fun StatusContent(
                     data = message,
                     topMessageOnly = false,
                     isPost = true,
+                    tvSkipFocus = LocalTvNavigation.current && detailStatusKey == null &&
+                        (message.type as? UiTimelineV2.Message.Type.Localized)?.data ==
+                            UiTimelineV2.Message.Type.Localized.MessageId.Repost,
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -541,6 +546,7 @@ private fun StatusContent(
                         ),
                 quotes = presentation.quotes,
                 replyPreview = presentation.replyPreview,
+                tvMainFocus = LocalTvPostFocus.current.takeIf { detailStatusKey == null },
             )
         }
     }
@@ -552,6 +558,7 @@ private fun TopMessageComponent(
     topMessageOnly: Boolean,
     modifier: Modifier = Modifier,
     isPost: Boolean = false,
+    tvSkipFocus: Boolean = false,
 ) {
     val appearance = LocalTimelineAppearance.current
     val isGallery = LocalEffectiveTimelineDisplayMode.current == TimelineDisplayMode.Gallery
@@ -718,6 +725,7 @@ private fun TopMessageComponent(
                 },
             modifier =
                 Modifier
+                    .then(if (tvSkipFocus) Modifier.focusProperties { canFocus = false } else Modifier)
                     .clickable {
                         data.onClicked.invoke(
                             ClickContext(

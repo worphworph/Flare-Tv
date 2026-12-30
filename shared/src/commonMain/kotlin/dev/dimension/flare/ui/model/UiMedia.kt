@@ -99,6 +99,7 @@ public sealed interface UiMedia {
         // shortcut: legacy cached media defaults to video until the next source refresh restores its kind.
         val kind: Kind = Kind.Video,
         val livePhotoCoverUrl: String? = null,
+        val durationMillis: Int? = null,
     ) : UiMedia {
         @Serializable
         public enum class Kind {

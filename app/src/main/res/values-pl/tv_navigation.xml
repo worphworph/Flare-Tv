@@ -1,0 +1,5 @@
+<resources>
+    <string name="tv_profile">Profil</string>
+    <string name="tv_more">Więcej</string>
+    <string name="tv_choose_account">Wybierz konto</string>
+</resources>

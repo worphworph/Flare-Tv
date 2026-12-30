@@ -67,6 +67,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -152,6 +157,8 @@ internal fun HomeTimelineScreen(
         timelinePresenter()
     }
     val scope = rememberCoroutineScope()
+    val tv = LocalTvNavigation.current
+    val feedFocus = remember { FocusRequester() }
 
     if (LocalGlobalAppearance.current.deckMode && isBigScreen()) {
         LazyRow(
@@ -362,7 +369,7 @@ internal fun HomeTimelineScreen(
                                         ) {
                                             tabs.forEachIndexed { index, tab ->
                                                 LeadingIconTab(
-                                                    modifier = Modifier,
+                                                    modifier = if (tv) Modifier.focusProperties { down = feedFocus } else Modifier,
                                                     selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                                     unselectedContentColor = LocalContentColor.current,
                                                     selected = index == pagerState.currentPage,
@@ -431,15 +438,17 @@ internal fun HomeTimelineScreen(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = {
-                                toTabSettings.invoke()
-                            },
-                        ) {
-                            FAIcon(
-                                imageVector = FontAwesomeIcons.Solid.Sliders,
-                                contentDescription = stringResource(R.string.edit_tab_title),
-                            )
+                        if (!tv) {
+                            IconButton(
+                                onClick = {
+                                    toTabSettings.invoke()
+                                },
+                            ) {
+                                FAIcon(
+                                    imageVector = FontAwesomeIcons.Solid.Sliders,
+                                    contentDescription = stringResource(R.string.edit_tab_title),
+                                )
+                            }
                         }
                         if (state.isLoggedIn.takeSuccess() == false) {
                             TextButton(onClick = toLogin) {
@@ -466,6 +475,7 @@ internal fun HomeTimelineScreen(
                     }
 
                     HorizontalPager(
+                        modifier = if (tv) Modifier.focusRequester(feedFocus).focusGroup() else Modifier,
                         state = pagerState,
                         key = { index ->
                             tabState.getOrNull(index)?.id ?: "timeline_$index"

@@ -902,6 +902,7 @@ private fun UiMedia.renderSummaryHash(): Int =
                 .add(kind.ordinal)
                 .add(downloadUrl)
                 .add(thumbnailUrl)
+                .add(durationMillis)
                 .add(description)
                 .add(height.toBits())
                 .add(width.toBits())

@@ -25,6 +25,7 @@ import dev.dimension.flare.feature.plugin.management.PluginRuntimeLifecycleFacad
 import dev.dimension.flare.ui.AppContainer
 import dev.dimension.flare.tv.TvDiagnosticSession
 import dev.dimension.flare.ui.component.platform.LocalWifiState
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.status.ProvideAndroidTimelineMediaActions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
             val wifiState by wifiStateFlow.collectAsState(false)
             CompositionLocalProvider(
                 LocalWifiState provides wifiState,
+                LocalTvNavigation provides (packageManager.hasSystemFeature("android.software.leanback") && BuildConfig.APPLICATION_ID.endsWith(".tv")),
             ) {
                 ProvideAndroidMediaSavePicker {
                     ProvideAndroidTimelineMediaActions {

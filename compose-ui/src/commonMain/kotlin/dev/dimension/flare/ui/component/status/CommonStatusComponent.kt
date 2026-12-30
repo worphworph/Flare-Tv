@@ -34,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -162,6 +164,7 @@ public fun CommonStatusComponent(
     forceHideActions: Boolean = false,
     showReplyTo: Boolean = true,
     replyPreview: UiTimelineV2.ReplyPreview? = null,
+    tvMainFocus: FocusRequester? = null,
 ): Unit =
     CompositionLocalProvider(
         PlatformTextStyle provides PlatformTheme.typography.postBody,
@@ -252,6 +255,7 @@ public fun CommonStatusComponent(
         Row(
             modifier =
                 Modifier
+                    .then(if (tvMainFocus != null) Modifier.focusRequester(tvMainFocus) else Modifier)
                     .let {
                         if (isDetail || !isClickable) {
                             it

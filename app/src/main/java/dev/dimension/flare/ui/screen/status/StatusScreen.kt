@@ -146,6 +146,7 @@ internal fun StatusDetailScreenContent(
                     content = {
                         LazyStatusVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(1),
+                            tvReadingScroll = true,
                             modifier = Modifier.fillMaxSize(),
                             state = replyListState,
                             contentPadding = padding,
@@ -163,6 +164,7 @@ internal fun StatusDetailScreenContent(
             primaryPane = { _, padding ->
                 LazyStatusVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(1),
+                    tvReadingScroll = true,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = padding,
                 ) {

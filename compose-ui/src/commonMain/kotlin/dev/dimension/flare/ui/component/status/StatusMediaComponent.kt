@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -801,11 +803,12 @@ public fun MediaItem(
 
         is UiMedia.Video -> {
             val wifiState = LocalWifiState.current
-            val shouldPlay =
-                remember(appearanceSettings.videoAutoplay, wifiState) {
-                    appearanceSettings.videoAutoplay == VideoAutoplay.ALWAYS ||
-                        (appearanceSettings.videoAutoplay == VideoAutoplay.WIFI && wifiState)
-                }
+            val tvPreview = LocalTvNavigation.current
+            var videoFocused by remember(media.url) { mutableStateOf(false) }
+            val autoplayEnabled = appearanceSettings.videoAutoplay == VideoAutoplay.ALWAYS ||
+                (appearanceSettings.videoAutoplay == VideoAutoplay.WIFI && wifiState)
+            val shouldPlay = TvVideoDuration.previewEnabled(tvPreview, autoplayEnabled, videoFocused)
+            val videoContent: @Composable (Modifier) -> Unit = { mediaModifier ->
             if (shouldPlay) {
                 PlatformVideoPlayer(
                     contentScale = contentScale,
@@ -813,7 +816,7 @@ public fun MediaItem(
                     muted = true,
                     contentDescription = accessibleDescription,
                     modifier =
-                        modifier
+                        mediaModifier
                             .fillMaxWidth()
                             .let {
                                 if (keepAspectRatio) {
@@ -898,7 +901,7 @@ public fun MediaItem(
                 )
             } else {
                 Box(
-                    modifier = modifier,
+                    modifier = mediaModifier,
                 ) {
                     NetworkImage(
                         contentScale = contentScale,
@@ -918,17 +921,36 @@ public fun MediaItem(
                                     }
                                 },
                     )
-                    MediaVideoBadge(modifier = Modifier.align(Alignment.BottomStart)) {
+                    val tv = LocalTvNavigation.current
+                    MediaVideoBadge(modifier = Modifier.align(if (tv) Alignment.Center else Alignment.BottomStart)) {
                         FAIcon(
                             FontAwesomeIcons.Solid.CirclePlay,
                             contentDescription = composeString(ComposeUiString.media_play_video),
-                            modifier =
-                                Modifier
-                                    .size(16.dp),
+                            modifier = Modifier.size(if (tv) 48.dp else 16.dp),
                             tint = Color.White,
                         )
                     }
+                    if (tv && media.kind == UiMedia.Video.Kind.Video) {
+                        TvVideoDuration.format(media.durationMillis)?.let { duration ->
+                            MediaVideoBadge(modifier = Modifier.align(Alignment.BottomEnd)) {
+                                PlatformText(
+                                    text = duration,
+                                    color = Color.White,
+                                    style = PlatformTheme.typography.body,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
+            }
+            }
+            if (tvPreview) {
+                Box(modifier = Modifier.onFocusChanged { videoFocused = it.hasFocus }.then(modifier)) {
+                    videoContent(Modifier)
+                }
+            } else {
+                videoContent(modifier)
             }
         }
 

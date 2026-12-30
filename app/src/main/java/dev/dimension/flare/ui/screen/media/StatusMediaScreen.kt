@@ -93,6 +93,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -306,7 +307,9 @@ internal fun MediaViewerScreen(
     quotes: ImmutableList<UiTimelineV2.Post> = persistentListOf(),
     surfaceBindingManager: SurfaceBindingManager = koinInject(),
 ) {
-    val showPost = LocalGlobalAppearance.current.showPostInMediaViewer
+    val tv = LocalTvNavigation.current
+    val initialVideo = medias.takeSuccess()?.getOrNull(initialIndex) is UiMedia.Video
+    val showPost = LocalGlobalAppearance.current.showPostInMediaViewer && !(tv && initialVideo)
     val view = LocalView.current
     LaunchedEffect(view) {
         // The background fades with the swipe; the window dim would linger until dismissal.
@@ -390,8 +393,15 @@ internal fun MediaViewerScreen(
             playbackSettings.clearError()
         }
     }
+    var tvFullscreenApplied by remember { mutableStateOf(false) }
+    LaunchedEffect(tv, initialVideo) {
+        if (tv && initialVideo && !tvFullscreenApplied) {
+            tvFullscreenApplied = true
+            state.setLandscapeViewing(true)
+        }
+    }
     MediaLandscapeEffect(
-        enabled = state.isLandscapeViewing,
+        enabled = state.isLandscapeViewing && !tv,
         originalOrientation = state.originalOrientation,
         setOriginalOrientation = state::setOriginalOrientation,
     )
