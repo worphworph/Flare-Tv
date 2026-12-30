@@ -1,0 +1,46 @@
+package dev.dimension.flare.tv
+
+import android.os.Handler
+import android.view.FrameMetrics
+import android.view.Window
+import org.json.JSONObject
+
+/** Bounded render timing for a single explicitly requested directional test. */
+internal class TvDiagnosticFrameProbe(private val window: Window, private val main: Handler) {
+    private val samples = ArrayList<Double>(60)
+    private var dropped = 0
+    private var running = false
+    private val refreshHz = window.decorView.display?.refreshRate?.toDouble()?.takeIf { it > 0 } ?: 60.0
+    private val budgetMs = 1000.0 / refreshHz
+    private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropCount ->
+        if (running) {
+            val time = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+            if (time >= 0L && samples.size < 180) samples.add(time / 1_000_000.0)
+            dropped += dropCount
+        }
+    }
+    private val expiry = Runnable { stop() }
+
+    fun start() {
+        if (running) return
+        window.addOnFrameMetricsAvailableListener(listener, main)
+        running = true
+        // Always remove the listener, even if the session stops or client disconnects.
+        main.postDelayed(expiry, 900L)
+    }
+
+    fun stop() {
+        if (!running) return
+        running = false
+        main.removeCallbacks(expiry)
+        runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
+    }
+
+    fun result(): JSONObject = JSONObject()
+        .put("refreshHz", refreshHz)
+        .put("budgetMs", budgetMs)
+        .put("samples", samples.size)
+        .put("overBudget", samples.count { it > budgetMs })
+        .put("maxMs", samples.maxOrNull() ?: JSONObject.NULL)
+        .put("droppedMetricCallbacks", dropped)
+}

@@ -24,9 +24,27 @@ class TvNavigationPolicyTest {
     }
 
     @Test fun horizontalTargetsAdjacentLane() {
-        assertEquals(rightNext, TvLanePolicy.horizontal(items, left, true))
+        assertEquals(right, TvLanePolicy.horizontal(items, left, true))
         assertEquals(left, TvLanePolicy.horizontal(items, right, false))
         assertNull(TvLanePolicy.horizontal(items, left, false))
+    }
+
+    @Test fun horizontalIsReversibleEvenWhenHeightsDiffer() {
+        val a = TvLaneItem(7, 0, -30, 1100)
+        val b = TvLaneItem(8, 1, 100, 900)
+        val earlier = TvLaneItem(6, 0, 100, 320)
+        val visible = listOf(a, b, earlier)
+        assertEquals(b, TvLanePolicy.horizontal(visible, a, true, 0, 900))
+        assertEquals(a, TvLanePolicy.horizontal(visible, b, false, 0, 900, returnIndex = a.index))
+        assertNull(TvLanePolicy.horizontal(listOf(a, TvLaneItem(9, 1, 1200, 200)), a, true, 0, 900))
+    }
+
+    @Test fun scrollRevealsTallAndShortCardsWithoutTinyNudges() {
+        assertEquals(100f, TvLanePolicy.revealDistance(TvLaneItem(2, 0, 800, 200), 0, 900, true))
+        assertEquals(600f, TvLanePolicy.revealDistance(TvLaneItem(2, 0, 600, 1100), 0, 900, true))
+        assertEquals(0f, TvLanePolicy.cardReadStep(TvLaneItem(2, 0, 0, 910), 0, 900, true))
+        assertEquals(342f, TvLanePolicy.cardReadStep(TvLaneItem(2, 0, 0, 1400), 0, 900, true), 0.01f)
+        assertTrue(TvLanePolicy.animationMillis(600f, 900) > TvLanePolicy.animationMillis(20f, 900))
     }
 
     @Test fun videoDurationOnlyWhenKnown() {

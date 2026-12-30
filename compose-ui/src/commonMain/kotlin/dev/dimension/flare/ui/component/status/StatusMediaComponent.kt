@@ -152,6 +152,8 @@ internal fun StatusMediaComponent(
         allowCarousel &&
             appearanceSettings.mediaLayout.resolve(post.preferredMediaLayout) == PostMediaLayout.Carousel &&
             data.size > 1
+    val postFocused = LocalTvPostFocused.current?.value == true
+    val firstVideo = data.indexOfFirst { it is UiMedia.Video && it.kind == UiMedia.Video.Kind.Video }
     val visibleGridCount = if (appearanceSettings.limitMediaGridToNine) minOf(data.size, 9) else data.size
     val carouselState = if (usesCarousel) rememberLazyListState() else null
     val carouselId = remember(post.statusKey) { Any() }
@@ -238,6 +240,7 @@ internal fun StatusMediaComponent(
                         media = data[index],
                         mediaCount = data.size,
                         onMediaClick = { openMedia(index) },
+                        previewFromPost = postFocused && index == firstVideo && index == selectedIndex,
                         hideSensitive = hideSensitive,
                         keepAspectRatio = false,
                         shape = shape,
@@ -258,6 +261,7 @@ internal fun StatusMediaComponent(
                             media = data[index],
                             mediaCount = data.size,
                             onMediaClick = { openMedia(index) },
+                            previewFromPost = postFocused && index == firstVideo,
                             hideSensitive = hideSensitive,
                             shape = shape.forGridMedia(index, visibleGridCount),
                             overflowCount = if (index == visibleGridCount - 1) data.size - visibleGridCount else 0,
@@ -543,6 +547,7 @@ private fun StatusMediaItem(
     overflowCount: Int = 0,
     fillContainer: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
+    previewFromPost: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
     val viewAltTextLabel = composeString(ComposeUiString.media_view_alt_text)
@@ -609,6 +614,7 @@ private fun StatusMediaItem(
                         modifier = if (fillContainer) Modifier.fillMaxSize() else Modifier,
                         keepAspectRatio = keepAspectRatio,
                         contentScale = contentScale,
+                        previewFromPost = previewFromPost && !hideSensitive,
                     )
                 }
             } else {
@@ -620,6 +626,7 @@ private fun StatusMediaItem(
                         },
                     keepAspectRatio = keepAspectRatio,
                     contentScale = contentScale,
+                    previewFromPost = previewFromPost && !hideSensitive,
                 )
             }
         }
@@ -764,6 +771,7 @@ public fun MediaItem(
     keepAspectRatio: Boolean = true,
     showCountdown: Boolean = true,
     contentScale: ContentScale = ContentScale.Crop,
+    previewFromPost: Boolean = false,
 ) {
     val appearanceSettings = LocalTimelineAppearance.current
     val accessibleDescription = media.accessibleDescription()
@@ -807,7 +815,17 @@ public fun MediaItem(
             var videoFocused by remember(media.url) { mutableStateOf(false) }
             val autoplayEnabled = appearanceSettings.videoAutoplay == VideoAutoplay.ALWAYS ||
                 (appearanceSettings.videoAutoplay == VideoAutoplay.WIFI && wifiState)
-            val shouldPlay = TvVideoDuration.previewEnabled(tvPreview, autoplayEnabled, videoFocused)
+            val scrolling = LocalIsScrollingInProgress.current
+            val focusedForPreview = videoFocused || previewFromPost
+            var stableFocus by remember(media.url) { mutableStateOf(false) }
+            LaunchedEffect(tvPreview, focusedForPreview, scrolling, autoplayEnabled) {
+                stableFocus = false
+                if (tvPreview && focusedForPreview && autoplayEnabled && !scrolling) {
+                    kotlinx.coroutines.delay(450L)
+                    stableFocus = true
+                }
+            }
+            val shouldPlay = TvVideoDuration.previewEnabled(tvPreview, autoplayEnabled, stableFocus && focusedForPreview && !scrolling)
             val videoContent: @Composable (Modifier) -> Unit = { mediaModifier ->
             if (shouldPlay) {
                 PlatformVideoPlayer(

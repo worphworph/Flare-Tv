@@ -77,14 +77,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (BuildConfig.DEBUG) TvDiagnosticSession.setForeground(this, true)
+        if (BuildConfig.DEBUG) {
+            TvDiagnosticSession.attachFrameWindow(window)
+            TvDiagnosticSession.setForeground(this, true)
+        }
         downloadManager.onResume()
         PluginRuntimeLifecycleFacadeV1().setForeground(true)
     }
 
     override fun onPause() {
         super.onPause()
-        if (BuildConfig.DEBUG) TvDiagnosticSession.setForeground(this, false)
+        if (BuildConfig.DEBUG) {
+            TvDiagnosticSession.setForeground(this, false)
+            TvDiagnosticSession.attachFrameWindow(null)
+        }
         downloadManager.onPause()
         PluginRuntimeLifecycleFacadeV1().setForeground(false)
     }

@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.AtomicFile
+import android.view.Window
 import java.security.SecureRandom
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,9 @@ internal object TvDiagnosticSession {
         private set
     var pairingCode by mutableStateOf<String?>(null)
         private set
+    var frameWindow: Window? = null
+        private set
+    fun attachFrameWindow(window: Window?) { frameWindow = window }
     var foreground = false
         private set
     var lastNavigationKey: Int? = null

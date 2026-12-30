@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -172,6 +173,7 @@ public fun CommonStatusComponent(
     ) {
         val uriHandler = LocalUriHandler.current
         val openPostLabel = composeString(ComposeUiString.status_open_post)
+        val tvPostFocused = LocalTvPostFocused.current
         val appearanceSettings = LocalTimelineAppearance.current
         val isGalleryFallback = LocalEffectiveTimelineDisplayMode.current == TimelineDisplayMode.Gallery
         val usesSideAvatar = !appearanceSettings.fullWidthPost && !isQuote && !isDetail
@@ -255,7 +257,7 @@ public fun CommonStatusComponent(
         Row(
             modifier =
                 Modifier
-                    .then(if (tvMainFocus != null) Modifier.focusRequester(tvMainFocus) else Modifier)
+                    .then(if (tvMainFocus != null) Modifier.focusRequester(tvMainFocus).onFocusChanged { tvPostFocused?.value = it.isFocused } else Modifier)
                     .let {
                         if (isDetail || !isClickable) {
                             it

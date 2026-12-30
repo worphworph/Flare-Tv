@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -88,6 +89,7 @@ public fun LazyStaggeredGridScope.status(
                     detailStatusKey == null && (item is UiTimelineV2.Post || item is UiTimelineV2.TimelinePostItem)
                 }
                 val requester = remember(item?.stableItemKey) { FocusRequester() }
+                val postFocused = remember(item?.stableItemKey) { mutableStateOf(false) }
                 val focusKey = item?.stableItemKey
                 DisposableEffect(navigation, focusKey, requester) {
                     if (focusKey != null) navigation?.register(focusKey, requester)
@@ -109,7 +111,10 @@ public fun LazyStaggeredGridScope.status(
                         totalCount = itemCount,
                         respectTimelineMode = true,
                         content = {
-                            CompositionLocalProvider(LocalTvPostFocus provides requester.takeIf { navigation != null }) {
+                            CompositionLocalProvider(
+                                LocalTvPostFocus provides requester.takeIf { navigation != null },
+                                LocalTvPostFocused provides postFocused.takeIf { navigation != null },
+                            ) {
                             StatusItem(
                                 item,
                                 detailStatusKey = detailStatusKey,

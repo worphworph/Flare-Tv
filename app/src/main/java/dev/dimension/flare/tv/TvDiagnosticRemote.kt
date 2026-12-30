@@ -31,6 +31,11 @@ internal class TvDiagnosticRemote(
 
     private fun handle(request: String): JSONObject {
         if (request == "SNAPSHOT") return onMain { capture() } ?: error("inactive_or_no_visible_window")
+        if (request.startsWith("MEASURE ")) {
+            val keys = TvDiagnosticPolicy.parseRemoteKeys("KEY " + request.removePrefix("MEASURE "))
+            if (keys?.size != 1 || keys[0] !in 19..22) return error("invalid_measurement")
+            return measure(keys[0])
+        }
         val keys = TvDiagnosticPolicy.parseRemoteKeys(request) ?: return error("invalid_request")
         val effects = org.json.JSONArray()
         for (key in keys) {
@@ -40,6 +45,22 @@ internal class TvDiagnosticRemote(
             Thread.sleep(125L)
         }
         return JSONObject().put("keys", effects).put("snapshot", onMain { capture() } ?: JSONObject.NULL)
+    }
+
+    private fun measure(key: Int): JSONObject {
+        val result = onMain {
+            val window = TvDiagnosticSession.frameWindow ?: return@onMain null
+            val probe = TvDiagnosticFrameProbe(window, main)
+            probe.start()
+            val handled = dispatchKey(key)
+            if (handled == null) { probe.stop(); null } else probe to handled
+        } ?: return error("inactive_or_no_focused_window")
+        Thread.sleep(700L)
+        return onMain {
+            result.first.stop()
+            JSONObject().put("handled", result.second).put("frames", result.first.result())
+                .put("snapshot", capture() ?: JSONObject.NULL)
+        } ?: error("inactive_or_no_visible_window")
     }
 
     private fun dispatchKey(key: Int): Boolean? {
