@@ -146,6 +146,7 @@ public fun LazyStatusVerticalStaggeredGrid(
         }
     val playbackScope = rememberCoroutineScope()
     val tvNavigation = remember(state, playbackScope) { TvGridNavigation(state, playbackScope) }
+    DisposableEffect(tvNavigation) { onDispose { tvNavigation.cancelHold() } }
     val tv = LocalTvNavigation.current
     val readingFocus = remember { FocusRequester() }
     var readingJob by remember { mutableStateOf<Job?>(null) }

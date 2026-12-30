@@ -34,6 +34,14 @@ class TvDiagnosticPolicyTest {
         }
     }
 
+    @Test fun holdOnlySupportsBoundedVerticalNavigation() {
+        assertEquals(20 to 1500L, TvDiagnosticPolicy.parseHold("HOLD 20 1500"))
+        assertEquals(19 to 500L, TvDiagnosticPolicy.parseHold("HOLD 19 500"))
+        assertNull(TvDiagnosticPolicy.parseHold("HOLD 23 1500"))
+        assertNull(TvDiagnosticPolicy.parseHold("HOLD 20 9000"))
+        assertNull(TvDiagnosticPolicy.parseHold("HOLD 20 50"))
+    }
+
     @Test fun onlyNavigationKeysAndBoundedLabels() {
         assertTrue((19..23).all(TvDiagnosticPolicy::navigationKey))
         assertTrue(TvDiagnosticPolicy.navigationKey(4))

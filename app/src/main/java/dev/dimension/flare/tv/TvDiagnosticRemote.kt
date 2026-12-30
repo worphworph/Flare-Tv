@@ -31,6 +31,10 @@ internal class TvDiagnosticRemote(
 
     private fun handle(request: String): JSONObject {
         if (request == "SNAPSHOT") return onMain { capture() } ?: error("inactive_or_no_visible_window")
+        if (request.startsWith("HOLD ")) {
+            val hold = TvDiagnosticPolicy.parseHold(request) ?: return error("invalid_hold")
+            return holdDirection(hold.first, hold.second)
+        }
         if (request.startsWith("MEASURE ")) {
             val keys = TvDiagnosticPolicy.parseRemoteKeys("KEY " + request.removePrefix("MEASURE "))
             if (keys?.size != 1 || keys[0] !in 19..22) return error("invalid_measurement")
@@ -63,23 +67,55 @@ internal class TvDiagnosticRemote(
         } ?: error("inactive_or_no_visible_window")
     }
 
+    private fun holdDirection(key: Int, millis: Long): JSONObject {
+        val downTime = SystemClock.uptimeMillis()
+        val probe = onMain {
+            val window = TvDiagnosticSession.frameWindow ?: return@onMain null
+            val p = TvDiagnosticFrameProbe(window, main, millis + 500L)
+            p.start()
+            if (dispatchPart(key, KeyEvent.ACTION_DOWN, downTime, 0) == null) { p.stop(); null } else p
+        } ?: return error("inactive_or_no_focused_window")
+        var repeats = 0
+        var released = false
+        try {
+            Thread.sleep(minOf(400L, millis))
+            while (SystemClock.uptimeMillis() - downTime < millis) {
+                val repeat = onMain { dispatchPart(key, KeyEvent.ACTION_DOWN, downTime, repeats + 1) }
+                if (repeat == null) break
+                repeats++
+                Thread.sleep(minOf(100L, (millis - (SystemClock.uptimeMillis() - downTime)).coerceAtLeast(1L)))
+            }
+        } finally {
+            released = onMain { dispatchPart(key, KeyEvent.ACTION_UP, downTime, 0) } != null
+        }
+        Thread.sleep(180L)
+        return onMain {
+            probe.stop()
+            JSONObject().put("released", released).put("repeatEvents", repeats)
+                .put("frames", probe.result()).put("snapshot", capture() ?: JSONObject.NULL)
+        } ?: error("inactive_or_no_visible_window")
+    }
+
     private fun dispatchKey(key: Int): Boolean? {
+        val now = SystemClock.uptimeMillis()
+        val down = dispatchPart(key, KeyEvent.ACTION_DOWN, now, 0) ?: return null
+        val up = dispatchPart(key, KeyEvent.ACTION_UP, now, 0) ?: return down
+        return down || up
+    }
+
+    private fun dispatchPart(key: Int, action: Int, downTime: Long, repeatCount: Int): Boolean? {
         if (closed || !TvDiagnosticSession.active() || !TvDiagnosticPolicy.navigationKey(key)) return null
         if (Build.VERSION.SDK_INT < 29 || !hasVisibleWindow()) return null
-        // WindowInspector includes this process's actual dialog and popup roots.
-        // Never select a view by geometry or invoke AccessibilityNodeInfo actions.
+        // The actual focused app window receives both down and up; no coordinate clicks.
         val window = WindowInspector.getGlobalWindowViews().singleOrNull {
             it.isAttachedToWindow && it.isShown && it.hasWindowFocus()
         } ?: return null
-        val now = SystemClock.uptimeMillis()
-        fun event(action: Int) = KeyEvent(
-            now, SystemClock.uptimeMillis(), action, key, 0, 0,
+        val event = KeyEvent(
+            downTime, SystemClock.uptimeMillis(), action, key, repeatCount, 0,
             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_DPAD,
         )
-        TvDiagnosticSession.navigationKey(key)
-        val down = window.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))
-        val up = window.dispatchKeyEvent(event(KeyEvent.ACTION_UP))
-        return down || up
+        if (action == KeyEvent.ACTION_DOWN) TvDiagnosticSession.navigationKey(key)
+        return window.dispatchKeyEvent(event)
     }
 
     private fun <T> onMain(block: () -> T?): T? {

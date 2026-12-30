@@ -6,7 +6,7 @@ import android.view.Window
 import org.json.JSONObject
 
 /** Bounded render timing for a single explicitly requested directional test. */
-internal class TvDiagnosticFrameProbe(private val window: Window, private val main: Handler) {
+internal class TvDiagnosticFrameProbe(private val window: Window, private val main: Handler, private val expiryMs: Long = 900L) {
     private val samples = ArrayList<Double>(60)
     private var dropped = 0
     private var running = false
@@ -26,7 +26,7 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
         window.addOnFrameMetricsAvailableListener(listener, main)
         running = true
         // Always remove the listener, even if the session stops or client disconnects.
-        main.postDelayed(expiry, 900L)
+        main.postDelayed(expiry, expiryMs)
     }
 
     fun stop() {

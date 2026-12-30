@@ -4,15 +4,20 @@ package dev.dimension.flare.ui.component.status
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -72,6 +77,17 @@ public object TvLanePolicy {
         return min(height * 0.38f, remaining.toFloat()) * if (down) 1f else -1f
     }
 
+    public fun atPivot(
+        items: List<TvLaneItem>, lane: Int, pivot: Int, previousIndex: Int, down: Boolean,
+    ): TvLaneItem? {
+        val candidates = items.filter { it.lane == lane && (if (down) it.index >= previousIndex else it.index <= previousIndex) }
+        return candidates.firstOrNull { pivot in it.top until it.bottom }
+            ?: candidates.minByOrNull { min(abs(it.top - pivot), abs(it.bottom - pivot)) }
+    }
+
+    public fun pixelsPerFrame(viewport: Int, elapsedNanos: Long): Float =
+        viewport.coerceAtLeast(1) * 0.85f * (elapsedNanos.coerceIn(0L, 70_000_000L) / 1_000_000_000f)
+
     public fun animationMillis(distance: Float, viewport: Int): Int =
         (180 + 120 * (abs(distance) / viewport.coerceAtLeast(1)).coerceIn(0f, 1f)).toInt()
 }
@@ -99,6 +115,91 @@ internal class TvGridNavigation(
     private var moving: Job? = null
     private var pending: Key? = null
     private var horizontalPair: Pair<Any, Any>? = null
+    private var heldKey: Key? = null
+    private var heldItem: Any? = null
+    private var holding = false
+    private var holdJob: Job? = null
+    private var lastRepeat: kotlin.time.TimeMark? = null
+
+    fun cancelHold() {
+        heldKey = null
+        heldItem = null
+        holding = false
+        holdJob?.cancel()
+        holdJob = null
+        lastRepeat = null
+    }
+
+    fun handleKey(itemKey: Any, key: Key, type: KeyEventType): Boolean {
+        if (key != Key.DirectionDown && key != Key.DirectionUp) {
+            if (type == KeyEventType.KeyDown && (key == Key.DirectionLeft || key == Key.DirectionRight)) {
+                cancelHold()
+                return move(itemKey, key)
+            }
+            return false
+        }
+        if (type == KeyEventType.KeyDown) {
+            if (heldKey == key) {
+                lastRepeat = kotlin.time.TimeSource.Monotonic.markNow()
+                return true
+            }
+            val current = itemFor(itemKey) ?: return false
+            if (key == Key.DirectionUp && !state.canScrollBackward &&
+                TvLanePolicy.vertical(items(), current.index, current.lane, false) == null) return false
+            cancelHold()
+            heldKey = key
+            heldItem = itemKey
+            lastRepeat = kotlin.time.TimeSource.Monotonic.markNow()
+            holdJob = scope.launch {
+                delay(250L)
+                if (heldKey != key) return@launch
+                holding = true
+                pending = null
+                moving?.cancelAndJoin()
+                horizontalPair = null
+                continuous(itemKey, key == Key.DirectionDown)
+            }
+            return true
+        }
+        if (type == KeyEventType.KeyUp && heldKey == key) {
+            val tap = !holding
+            val start = heldItem ?: itemKey
+            cancelHold()
+            if (tap) move(start, key)
+            return true
+        }
+        return false
+    }
+
+    private suspend fun continuous(initialKey: Any, down: Boolean) {
+        val initial = itemFor(initialKey) ?: return
+        val layout = state.layoutInfo
+        val start = layout.viewportStartOffset
+        val end = layout.viewportEndOffset
+        val viewport = (end - start).coerceAtLeast(1)
+        val top = max(initial.top, start)
+        val bottom = min(initial.bottom, end)
+        val pivot = (top + (bottom - top).coerceAtLeast(0) / 3).coerceIn(start, end)
+        var currentIndex = initial.index
+        var previousFrame = 0L
+        var blocked = 0
+        state.scroll(MutatePriority.UserInput) {
+            while (heldKey != null && (lastRepeat?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE) < 1000) {
+                val now = withFrameNanos { it }
+                if (previousFrame == 0L) { previousFrame = now; continue }
+                val step = TvLanePolicy.pixelsPerFrame(viewport, now - previousFrame) * if (down) 1f else -1f
+                previousFrame = now
+                val consumed = scrollBy(step)
+                if (abs(consumed) < 0.1f) {
+                    if (++blocked >= 3) break
+                } else blocked = 0
+                val candidate = TvLanePolicy.atPivot(items(), initial.lane, pivot, currentIndex, down)
+                if (candidate != null && candidate.index != currentIndex && focus(candidate) != null) {
+                    currentIndex = candidate.index
+                }
+            }
+        }
+    }
 
     fun register(key: Any, requester: FocusRequester) { requesters[key] = requester }
     fun unregister(key: Any, requester: FocusRequester) {

@@ -47,6 +47,21 @@ class TvNavigationPolicyTest {
         assertTrue(TvLanePolicy.animationMillis(600f, 900) > TvLanePolicy.animationMillis(20f, 900))
     }
 
+    @Test fun continuousScrollStaysInLaneAndNeverMovesBackward() {
+        val a = TvLaneItem(4, 0, -30, 120)
+        val b = TvLaneItem(6, 0, 100, 200)
+        val other = TvLaneItem(5, 1, 0, 300)
+        assertEquals(a, TvLanePolicy.atPivot(listOf(a, b, other), 0, 60, 4, true))
+        assertEquals(b, TvLanePolicy.atPivot(listOf(a, b, other), 0, 150, 4, true))
+        assertEquals(b, TvLanePolicy.atPivot(listOf(a, b, other), 0, 60, 6, true))
+    }
+
+    @Test fun scrollSpeedScalesByTimeInsteadOfCardSize() {
+        assertEquals(12.75f, TvLanePolicy.pixelsPerFrame(900, 16_666_667L), 0.05f)
+        assertEquals(25.5f, TvLanePolicy.pixelsPerFrame(900, 33_333_334L), 0.05f)
+        assertEquals(53.55f, TvLanePolicy.pixelsPerFrame(900, 200_000_000L), 0.05f)
+    }
+
     @Test fun videoDurationOnlyWhenKnown() {
         assertEquals("0:52", TvVideoDuration.format(52000))
         assertEquals("1:01:02", TvVideoDuration.format(3662000))

@@ -18,6 +18,15 @@ internal object TvDiagnosticPolicy {
     fun navigationKey(key: Int): Boolean = key in 19..23 || key == 4
 
     // Single activation/back or a short sequence of strictly directional keys.
+    fun parseHold(line: String): Pair<Int, Long>? {
+        val fields = line.split(' ')
+        if (fields.size != 3 || fields[0] != "HOLD") return null
+        val key = fields[1].toIntOrNull() ?: return null
+        val millis = fields[2].toLongOrNull() ?: return null
+        if (key !in 19..20 || millis !in 350L..2500L) return null
+        return key to millis
+    }
+
     fun parseRemoteKeys(line: String): List<Int>? {
         if (!line.startsWith("KEY ")) return null
         val values = line.removePrefix("KEY ").split(',')

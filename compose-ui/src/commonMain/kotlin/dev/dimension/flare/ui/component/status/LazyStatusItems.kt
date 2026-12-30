@@ -97,7 +97,7 @@ public fun LazyStaggeredGridScope.status(
                 }
                 val itemModifier = (item?.let { Modifier.testTag("timeline-item:${it.stableItemKey}") } ?: Modifier)
                     .then(if (navigation != null && focusKey != null) Modifier.onPreviewKeyEvent { event ->
-                        event.type == KeyEventType.KeyDown && navigation.move(focusKey, event.key)
+                        navigation.handleKey(focusKey, event.key, event.type)
                     } else Modifier)
                 if (mode == TimelineDisplayMode.Gallery && item?.isPaginationGap != true) {
                     GalleryTimelineItem(item = item, modifier = itemModifier, placeholderVariant = index)
