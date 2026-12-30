@@ -17,8 +17,8 @@ jobs:
     timeout-minutes: 45
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-      BUILD_VERSION: 1.8.3-tv1
-      BUILD_NUMBER: 183001
+      BUILD_VERSION: 1.8.3-tv2
+      BUILD_NUMBER: 183002
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -60,15 +60,15 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signing-report.txt
           grep -Fi "54c83fd910ad3c969d4f52cd0b5d9d9ae818874cec24d308b2ccaa19d7439ba1" signing-report.txt
-          cp "$APK" Flare-TV-1.8.3-tv1.apk
-          sha256sum Flare-TV-1.8.3-tv1.apk > Flare-TV-1.8.3-tv1.apk.sha256
-          cat Flare-TV-1.8.3-tv1.apk.sha256
+          cp "$APK" Flare-TV-1.8.3-tv2.apk
+          sha256sum Flare-TV-1.8.3-tv2.apk > Flare-TV-1.8.3-tv2.apk.sha256
+          cat Flare-TV-1.8.3-tv2.apk.sha256
       - uses: actions/upload-artifact@v7
         with:
-          name: flare-tv-1.8.3-tv1
+          name: flare-tv-1.8.3-tv2
           path: |
-            Flare-TV-1.8.3-tv1.apk
-            Flare-TV-1.8.3-tv1.apk.sha256
+            Flare-TV-1.8.3-tv2.apk
+            Flare-TV-1.8.3-tv2.apk.sha256
           if-no-files-found: error
       - name: Delete signing files
         if: always()

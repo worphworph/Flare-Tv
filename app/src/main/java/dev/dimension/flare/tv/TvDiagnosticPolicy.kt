@@ -1,7 +1,7 @@
 package dev.dimension.flare.tv
 
 internal object TvDiagnosticPolicy {
-    const val SESSION_MILLIS = 45 * 60 * 1000L
+    const val SESSION_MILLIS = 4 * 60 * 60 * 1000L
     const val MAX_NODES = 350
     const val MAX_LABEL_LENGTH = 600
     const val MAX_DEPTH = 32
@@ -14,6 +14,8 @@ internal object TvDiagnosticPolicy {
 
     fun label(value: CharSequence?): String =
         value?.toString()?.take(MAX_LABEL_LENGTH).orEmpty()
+
+    fun requestedSnapshot(args: Array<out String>): Boolean = args.contains("--tv-snapshot")
 
     fun navigationKey(key: Int): Boolean = key in 19..23 || key == 4
 }

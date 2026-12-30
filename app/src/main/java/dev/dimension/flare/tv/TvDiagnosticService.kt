@@ -7,6 +7,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.io.FileDescriptor
+import java.io.PrintWriter
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -41,6 +43,31 @@ class TvDiagnosticService : AccessibilityService() {
         TvDiagnosticSession.onSnapshotRequested = null
         TvDiagnosticSession.clear(this)
         super.onDestroy()
+    }
+
+    // Android ActivityManager exposes this only to callers holding DUMP, such as ADB shell.
+    // Unlike run-as, it works on Shield's nonstandard /mnt ownership.
+    // Never include personal content in ordinary service dumps.
+    override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>) {
+        if (!TvDiagnosticPolicy.requestedSnapshot(args)) {
+            writer.println("Flare TV diagnostics: " + if (TvDiagnosticSession.active()) "active" else "inactive")
+            return
+        }
+        if (!TvDiagnosticSession.active()) {
+            writer.println("FLARE_TV_ERROR inactive session")
+            return
+        }
+        captureVisibleTree()
+        if (!TvDiagnosticSession.active()) {
+            writer.println("FLARE_TV_ERROR inactive session")
+            return
+        }
+        try {
+            val snapshot = TvDiagnosticSession.file(this).openRead().bufferedReader().use { it.readText() }
+            writer.println("FLARE_TV_SNAPSHOT " + snapshot)
+        } catch (_: java.io.IOException) {
+            writer.println("FLARE_TV_ERROR no visible snapshot")
+        }
     }
 
     private fun scheduleCapture() {

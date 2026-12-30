@@ -20,6 +20,13 @@ class TvDiagnosticPolicyTest {
         assertFalse(TvDiagnosticPolicy.activeUntil(100, 100 + TvDiagnosticPolicy.SESSION_MILLIS))
     }
 
+    @Test fun dumpRequiresExplicitSnapshotFlag() {
+        assertFalse(TvDiagnosticPolicy.requestedSnapshot(emptyArray()))
+        assertFalse(TvDiagnosticPolicy.requestedSnapshot(arrayOf("--all")))
+        assertTrue(TvDiagnosticPolicy.requestedSnapshot(arrayOf("--tv-snapshot")))
+        assertEquals(4 * 60 * 60 * 1000L, TvDiagnosticPolicy.SESSION_MILLIS)
+    }
+
     @Test fun onlyNavigationKeysAndBoundedLabels() {
         assertTrue((19..23).all(TvDiagnosticPolicy::navigationKey))
         assertTrue(TvDiagnosticPolicy.navigationKey(4))
