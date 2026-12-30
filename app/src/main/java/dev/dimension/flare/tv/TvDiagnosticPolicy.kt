@@ -15,7 +15,19 @@ internal object TvDiagnosticPolicy {
     fun label(value: CharSequence?): String =
         value?.toString()?.take(MAX_LABEL_LENGTH).orEmpty()
 
-    fun requestedSnapshot(args: Array<out String>): Boolean = args.contains("--tv-snapshot")
-
     fun navigationKey(key: Int): Boolean = key in 19..23 || key == 4
+
+    // Single activation/back or a short sequence of strictly directional keys.
+    fun parseRemoteKeys(line: String): List<Int>? {
+        if (!line.startsWith("KEY ")) return null
+        val values = line.removePrefix("KEY ").split(',')
+        if (values.isEmpty() || values.size > 8) return null
+        val keys = values.map { it.toIntOrNull() ?: return null }
+        if (keys.any { !navigationKey(it) }) return null
+        if (keys.size > 1 && keys.any { it !in 19..22 }) return null
+        return keys
+    }
+
+    fun allowedPeer(peerUid: Int, termuxUid: Int): Boolean =
+        termuxUid >= 10000 && peerUid == termuxUid
 }

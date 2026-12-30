@@ -20,7 +20,7 @@ internal object TvDiagnosticSession {
         private set
     var lastNavigationKey: Int? = null
         private set
-    var onSnapshotRequested: (() -> Unit)? = null
+    var onSessionChanged: (() -> Unit)? = null
 
     fun start(context: Context) {
         stop(context)
@@ -28,7 +28,7 @@ internal object TvDiagnosticSession {
         enabled = true
         val app = context.applicationContext
         expiry = Runnable { stop(app) }.also { handler.postDelayed(it, TvDiagnosticPolicy.SESSION_MILLIS) }
-        onSnapshotRequested?.invoke()
+        onSessionChanged?.invoke()
     }
 
     fun stop(context: Context) {
@@ -38,11 +38,12 @@ internal object TvDiagnosticSession {
         enabled = false
         lastNavigationKey = null
         clear(context)
+        onSessionChanged?.invoke()
     }
 
     fun setForeground(context: Context, value: Boolean) {
         foreground = value
-        if (value) onSnapshotRequested?.invoke() else clear(context)
+        if (!value) clear(context)
     }
 
     fun active(): Boolean =
@@ -51,7 +52,6 @@ internal object TvDiagnosticSession {
     fun navigationKey(key: Int) {
         if (active() && TvDiagnosticPolicy.navigationKey(key)) {
             lastNavigationKey = key
-            onSnapshotRequested?.invoke()
         }
     }
 

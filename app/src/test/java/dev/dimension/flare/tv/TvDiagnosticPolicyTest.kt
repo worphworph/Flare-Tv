@@ -1,6 +1,7 @@
 package dev.dimension.flare.tv
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,11 +21,24 @@ class TvDiagnosticPolicyTest {
         assertFalse(TvDiagnosticPolicy.activeUntil(100, 100 + TvDiagnosticPolicy.SESSION_MILLIS))
     }
 
-    @Test fun dumpRequiresExplicitSnapshotFlag() {
-        assertFalse(TvDiagnosticPolicy.requestedSnapshot(emptyArray()))
-        assertFalse(TvDiagnosticPolicy.requestedSnapshot(arrayOf("--all")))
-        assertTrue(TvDiagnosticPolicy.requestedSnapshot(arrayOf("--tv-snapshot")))
+    @Test fun sessionLengthIsFourHours() {
         assertEquals(4 * 60 * 60 * 1000L, TvDiagnosticPolicy.SESSION_MILLIS)
+    }
+
+    @Test fun remoteDpadIsStrictAndBounded() {
+        assertEquals(listOf(19, 20, 21, 22), TvDiagnosticPolicy.parseRemoteKeys("KEY 19,20,21,22"))
+        assertEquals(listOf(23), TvDiagnosticPolicy.parseRemoteKeys("KEY 23"))
+        assertEquals(listOf(4), TvDiagnosticPolicy.parseRemoteKeys("KEY 4"))
+        for (bad in listOf("KEY 29", "TAP 100 200", "KEY 23,20", "KEY 4,19", "KEY ", "KEY 19,20,21,22,19,20,21,22,19")) {
+            assertNull(TvDiagnosticPolicy.parseRemoteKeys(bad))
+        }
+    }
+
+    @Test fun onlyTermuxUidCanConnect() {
+        assertTrue(TvDiagnosticPolicy.allowedPeer(10123, 10123))
+        assertFalse(TvDiagnosticPolicy.allowedPeer(10124, 10123))
+        assertFalse(TvDiagnosticPolicy.allowedPeer(2000, 2000))
+        assertFalse(TvDiagnosticPolicy.allowedPeer(-1, -1))
     }
 
     @Test fun onlyNavigationKeysAndBoundedLabels() {

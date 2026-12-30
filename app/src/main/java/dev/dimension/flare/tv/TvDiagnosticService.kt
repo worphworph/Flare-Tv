@@ -2,8 +2,6 @@ package dev.dimension.flare.tv
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -13,105 +11,74 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Explicitly enabled, app-scoped debugging only. No networking, event history or
- * input text. Only the latest visible tree is kept in app-private storage.
+ * Explicitly enabled, app-scoped debugging only. No network listener, event history
+ * or input text. The visible tree is captured on demand and never written to disk.
  */
 class TvDiagnosticService : AccessibilityService() {
-    private val handler = Handler(Looper.getMainLooper())
-    private val capture = Runnable { captureVisibleTree() }
+    private var remote: TvDiagnosticRemote? = null
+
+    private fun updateRemote() {
+        remote?.close()
+        remote = null
+        if (TvDiagnosticSession.enabled) {
+            remote = TvDiagnosticRemote(this, ::captureVisibleTree, ::hasVisibleWindow).also { it.start() }
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         val info = serviceInfo ?: return
         info.packageNames = arrayOf(packageName)
         serviceInfo = info
-        TvDiagnosticSession.onSnapshotRequested = ::scheduleCapture
-        scheduleCapture()
+        TvDiagnosticSession.onSessionChanged = ::updateRemote
+        updateRemote()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() == packageName) scheduleCapture()
-    }
+    // Capture only on explicit request, not on every scroll/focus event.
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() {
-        handler.removeCallbacks(capture)
+        remote?.close()
+        remote = null
         TvDiagnosticSession.clear(this)
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(capture)
-        TvDiagnosticSession.onSnapshotRequested = null
+        remote?.close()
+        remote = null
+        TvDiagnosticSession.onSessionChanged = null
         TvDiagnosticSession.clear(this)
         super.onDestroy()
     }
 
-    // Android ActivityManager exposes this only to callers holding DUMP, such as ADB shell.
-    // Unlike run-as, it works on Shield's nonstandard /mnt ownership.
-    // Never include personal content in ordinary service dumps.
+    // Ordinary Android service dumps contain no visible posts or controls.
     override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>) {
-        if (!TvDiagnosticPolicy.requestedSnapshot(args)) {
-            writer.println("Flare TV diagnostics: " + if (TvDiagnosticSession.active()) "active" else "inactive")
-            return
-        }
-        if (!TvDiagnosticSession.active()) {
-            writer.println("FLARE_TV_ERROR inactive session")
-            return
-        }
-        captureVisibleTree()
-        if (!TvDiagnosticSession.active()) {
-            writer.println("FLARE_TV_ERROR inactive session")
-            return
-        }
-        try {
-            val snapshot = TvDiagnosticSession.file(this).openRead().bufferedReader().use { it.readText() }
-            writer.println("FLARE_TV_SNAPSHOT " + snapshot)
-        } catch (_: java.io.IOException) {
-            writer.println("FLARE_TV_ERROR no visible snapshot")
-        }
+        writer.println("Flare TV diagnostics: " + if (TvDiagnosticSession.active()) "active" else "inactive")
     }
 
-    private fun scheduleCapture() {
-        if (!TvDiagnosticSession.active()) return
-        handler.removeCallbacks(capture)
-        handler.postDelayed(capture, 100L)
+    private fun hasVisibleWindow(): Boolean {
+        if (!TvDiagnosticSession.active()) return false
+        val root = rootInActiveWindow ?: return false
+        return try { root.packageName?.toString() == packageName } finally { recycle(root) }
     }
 
-    private fun captureVisibleTree() {
-        if (!TvDiagnosticSession.active()) {
-            TvDiagnosticSession.clear(this)
-            return
-        }
-        val root = rootInActiveWindow ?: run {
-            TvDiagnosticSession.clear(this)
-            return
-        }
+    private fun captureVisibleTree(): JSONObject? {
+        if (!TvDiagnosticSession.active()) return null
+        val root = rootInActiveWindow ?: return null
         try {
-            if (root.packageName?.toString() != packageName) {
-                TvDiagnosticSession.clear(this)
-                return
-            }
+            if (root.packageName?.toString() != packageName) return null
             val nodes = JSONArray()
             append(root, nodes, 0, -1, intArrayOf(0))
-            if (!TvDiagnosticSession.active()) return
-            val snapshot = JSONObject()
-                .put("schema", 1)
+            if (!TvDiagnosticSession.active()) return null
+            return JSONObject()
+                .put("schema", 2)
                 .put("package", packageName)
                 .put("capturedAtElapsedMs", SystemClock.elapsedRealtime())
                 .put("capturedAtUnixMs", System.currentTimeMillis())
                 .put("lastNavigationKey", TvDiagnosticSession.lastNavigationKey ?: JSONObject.NULL)
                 .put("nodes", nodes)
-            val file = TvDiagnosticSession.file(this)
-            val output = file.startWrite()
-            try {
-                output.write(snapshot.toString().toByteArray(Charsets.UTF_8))
-                file.finishWrite(output)
-            } catch (_: java.io.IOException) {
-                file.failWrite(output)
-            }
         } catch (_: RuntimeException) {
-            TvDiagnosticSession.clear(this)
-        } catch (_: java.io.IOException) {
-            TvDiagnosticSession.clear(this)
+            return null
         } finally {
             recycle(root)
         }

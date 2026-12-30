@@ -1,7 +1,7 @@
 <resources>
     <string name="tv_app_name" translatable="false">Flare TV</string>
     <string name="tv_diagnostics_title">TV collaboration</string>
-    <string name="tv_diagnostics_description">During an explicit session, read Flare TV’s visible posts, controls and focus into one local diagnostic snapshot. No passwords, editable fields or background history.</string>
+    <string name="tv_diagnostics_description">During an explicit session, Termux can read the visible Flare TV interface and send D-pad, OK and Back keys to its focused window. No ADB, passwords, editable-field contents or background history.</string>
     <string name="tv_diagnostics_start">Start TV diagnostics (4 hours)</string>
     <string name="tv_diagnostics_stop">Stop TV diagnostics</string>
     <string name="tv_diagnostics_accessibility">Enable Flare TV accessibility service</string>
