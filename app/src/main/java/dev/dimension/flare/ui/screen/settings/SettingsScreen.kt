@@ -42,6 +42,7 @@ import compose.icons.fontawesomeicons.solid.Sliders
 import compose.icons.fontawesomeicons.solid.TableList
 import dev.dimension.flare.BuildConfig
 import dev.dimension.flare.R
+import dev.dimension.flare.tv.TvDiagnosticSession
 import dev.dimension.flare.ui.component.BackButton
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
@@ -125,6 +126,26 @@ internal fun SettingsScreen(
                     .padding(horizontal = screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (BuildConfig.DEBUG) {
+                SegmentedListItem(
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    shapes = ListItemDefaults.single(),
+                    content = { Text(text = stringResource(R.string.tv_diagnostics_accessibility)) },
+                )
+                SegmentedListItem(
+                    onClick = {
+                        if (TvDiagnosticSession.enabled) TvDiagnosticSession.stop(context)
+                        else TvDiagnosticSession.start(context)
+                    },
+                    shapes = ListItemDefaults.single(),
+                    content = {
+                        Text(text = stringResource(if (TvDiagnosticSession.enabled) R.string.tv_diagnostics_stop else R.string.tv_diagnostics_start))
+                    },
+                    supportingContent = { Text(text = stringResource(R.string.tv_diagnostics_description)) },
+                )
+            }
             SegmentedListItem(
                 onClick = {
                     toAccounts.invoke()

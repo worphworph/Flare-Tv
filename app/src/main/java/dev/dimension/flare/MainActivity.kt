@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,7 @@ import dev.dimension.flare.common.AndroidDownloadManager
 import dev.dimension.flare.common.ProvideAndroidMediaSavePicker
 import dev.dimension.flare.feature.plugin.management.PluginRuntimeLifecycleFacadeV1
 import dev.dimension.flare.ui.AppContainer
+import dev.dimension.flare.tv.TvDiagnosticSession
 import dev.dimension.flare.ui.component.platform.LocalWifiState
 import dev.dimension.flare.ui.component.status.ProvideAndroidTimelineMediaActions
 import kotlinx.coroutines.channels.awaitClose
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
         ComposeUiFlags.isMediaQueryIntegrationEnabled = true
         ComposeRuntimeFlags.isLinkBufferComposerEnabled = true
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG && !TvDiagnosticSession.enabled) TvDiagnosticSession.clear(this)
         setContent {
             val wifiState by wifiStateFlow.collectAsState(false)
             CompositionLocalProvider(
@@ -60,6 +63,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (BuildConfig.DEBUG && event.action == KeyEvent.ACTION_DOWN) TvDiagnosticSession.navigationKey(event.keyCode)
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         setIntent(intent)
         super.onNewIntent(intent)
@@ -67,12 +75,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (BuildConfig.DEBUG) TvDiagnosticSession.setForeground(this, true)
         downloadManager.onResume()
         PluginRuntimeLifecycleFacadeV1().setForeground(true)
     }
 
     override fun onPause() {
         super.onPause()
+        if (BuildConfig.DEBUG) TvDiagnosticSession.setForeground(this, false)
         downloadManager.onPause()
         PluginRuntimeLifecycleFacadeV1().setForeground(false)
     }

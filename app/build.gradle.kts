@@ -76,6 +76,7 @@ android {
 
     buildTypes {
         debug {
+            applicationIdSuffix = ".tv"
             if (hasSigningProps) {
                 signingConfig = signingConfigs.getByName("flare")
             }
