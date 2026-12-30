@@ -145,7 +145,11 @@ internal fun SettingsScreen(
                     content = {
                         Text(text = stringResource(if (TvDiagnosticSession.enabled) R.string.tv_diagnostics_stop else R.string.tv_diagnostics_start))
                     },
-                    supportingContent = { Text(text = stringResource(R.string.tv_diagnostics_description)) },
+                    supportingContent = {
+                        val code = TvDiagnosticSession.pairingCode
+                        Text(text = if (code != null) stringResource(R.string.tv_diagnostics_code, code)
+                            else stringResource(R.string.tv_diagnostics_description))
+                    },
                 )
             }
             if (LocalTvNavigation.current) {

@@ -28,6 +28,5 @@ internal object TvDiagnosticPolicy {
         return keys
     }
 
-    fun allowedPeer(peerUid: Int, termuxUid: Int): Boolean =
-        termuxUid >= 10000 && peerUid == termuxUid
+
 }

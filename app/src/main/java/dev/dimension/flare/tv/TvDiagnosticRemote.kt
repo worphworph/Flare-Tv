@@ -1,8 +1,5 @@
 package dev.dimension.flare.tv
 
-import android.content.Context
-import android.net.LocalServerSocket
-import android.net.LocalSocket
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -13,68 +10,21 @@ import android.view.KeyEvent
 import android.view.inspector.WindowInspector
 import org.json.JSONObject
 import java.io.Closeable
-import java.io.InputStream
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
-/**
- * Local, kernel-authenticated Termux connection. No TCP listener, ADB, gestures,
- * accessibility clicks, or external input injection. Only the app's active window.
- */
+/** Actual app-window D-pad events; no system injection or ADB. */
 internal class TvDiagnosticRemote(
-    private val context: Context,
+    code: String,
     private val capture: () -> JSONObject?,
     private val hasVisibleWindow: () -> Boolean,
 ) : Closeable {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var closed = false
-    @Volatile private var listener: LocalServerSocket? = null
-    @Volatile private var client: LocalSocket? = null
+    private val server = TvDiagnosticTcpServer(code, handler = { handle(it).toString() })
 
     fun start() {
-        val uid = runCatching { context.packageManager.getPackageUid("com.termux", 0) }.getOrDefault(-1)
-        if (uid < 10000 || Build.VERSION.SDK_INT < 29) return
-        Thread({
-            try {
-                val server = LocalServerSocket("dev.dimension.flare.tv.diagnostics")
-                listener = server
-                if (closed) { server.close(); return@Thread }
-                server.use {
-                    while (!closed) {
-                        val socket = server.accept()
-                        client = socket
-                        try {
-                            socket.use connection@{
-                                if (closed || !TvDiagnosticPolicy.allowedPeer(socket.peerCredentials.uid, uid)) return@connection
-                                socket.soTimeout = 1500
-                                val request = readLine(socket.inputStream) ?: return@connection
-                                val result = handle(request)
-                                socket.outputStream.write((result.toString() + "\n").toByteArray(Charsets.UTF_8))
-                                socket.outputStream.flush()
-                            }
-                        } catch (_: Exception) {
-                            // A disconnected or malformed client cannot trigger a replay.
-                        } finally {
-                            client = null
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-                // No fallback to unprotected sockets or privileged input.
-            }
-        }, "flare-tv-diagnostics").apply { isDaemon = true; start() }
-    }
-
-    private fun readLine(input: InputStream): String? {
-        val result = StringBuilder()
-        repeat(80) {
-            val b = input.read()
-            if (b < 0) return null
-            if (b == 10) return result.toString()
-            if (b !in 32..126) return null
-            result.append(b.toChar())
-        }
-        return null
+        if (Build.VERSION.SDK_INT >= 29) server.start()
     }
 
     private fun error(value: String) = JSONObject().put("error", value)
@@ -124,7 +74,6 @@ internal class TvDiagnosticRemote(
 
     override fun close() {
         closed = true
-        runCatching { client?.close() }
-        runCatching { listener?.close() }
+        server.close()
     }
 }

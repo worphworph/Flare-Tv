@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.AtomicFile
+import java.security.SecureRandom
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,8 @@ internal object TvDiagnosticSession {
     private var expiry: Runnable? = null
     var enabled by mutableStateOf(false)
         private set
+    var pairingCode by mutableStateOf<String?>(null)
+        private set
     var foreground = false
         private set
     var lastNavigationKey: Int? = null
@@ -25,6 +28,7 @@ internal object TvDiagnosticSession {
     fun start(context: Context) {
         stop(context)
         startedAt = SystemClock.elapsedRealtime()
+        pairingCode = SecureRandom().nextInt(100_000_000).toString().padStart(8, '0')
         enabled = true
         val app = context.applicationContext
         expiry = Runnable { stop(app) }.also { handler.postDelayed(it, TvDiagnosticPolicy.SESSION_MILLIS) }
@@ -36,6 +40,7 @@ internal object TvDiagnosticSession {
         expiry = null
         startedAt = -1
         enabled = false
+        pairingCode = null
         lastNavigationKey = null
         clear(context)
         onSessionChanged?.invoke()

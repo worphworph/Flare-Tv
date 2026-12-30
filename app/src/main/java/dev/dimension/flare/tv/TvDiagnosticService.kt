@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Explicitly enabled, app-scoped debugging only. No network listener, event history
+ * Explicitly enabled, app-scoped debugging only. Loopback only, no event history
  * or input text. The visible tree is captured on demand and never written to disk.
  */
 class TvDiagnosticService : AccessibilityService() {
@@ -20,8 +20,9 @@ class TvDiagnosticService : AccessibilityService() {
     private fun updateRemote() {
         remote?.close()
         remote = null
-        if (TvDiagnosticSession.enabled) {
-            remote = TvDiagnosticRemote(this, ::captureVisibleTree, ::hasVisibleWindow).also { it.start() }
+        val code = TvDiagnosticSession.pairingCode
+        if (TvDiagnosticSession.enabled && code != null) {
+            remote = TvDiagnosticRemote(code, ::captureVisibleTree, ::hasVisibleWindow).also { it.start() }
         }
     }
 
@@ -100,8 +101,8 @@ class TvDiagnosticService : AccessibilityService() {
                     .put("depth", depth)
                     .put("role", TvDiagnosticPolicy.label(node.className))
                     .put("id", TvDiagnosticPolicy.label(node.viewIdResourceName))
-                    .put("text", TvDiagnosticPolicy.label(node.text))
-                    .put("description", TvDiagnosticPolicy.label(node.contentDescription))
+                    .put("text", TvDiagnosticPolicy.label(node.text).let(::redactCode))
+                    .put("description", TvDiagnosticPolicy.label(node.contentDescription).let(::redactCode))
                     .put("bounds", JSONArray(listOf(bounds.left, bounds.top, bounds.right, bounds.bottom)))
                     .put("focused", node.isFocused)
                     .put("accessibilityFocused", node.isAccessibilityFocused)
@@ -122,6 +123,8 @@ class TvDiagnosticService : AccessibilityService() {
             }
         }
     }
+
+    private fun redactCode(value: String): String = TvDiagnosticSession.pairingCode?.let { value.replace(it, "[code]") } ?: value
 
     @Suppress("DEPRECATION")
     private fun recycle(node: AccessibilityNodeInfo) {

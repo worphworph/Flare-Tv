@@ -34,13 +34,6 @@ class TvDiagnosticPolicyTest {
         }
     }
 
-    @Test fun onlyTermuxUidCanConnect() {
-        assertTrue(TvDiagnosticPolicy.allowedPeer(10123, 10123))
-        assertFalse(TvDiagnosticPolicy.allowedPeer(10124, 10123))
-        assertFalse(TvDiagnosticPolicy.allowedPeer(2000, 2000))
-        assertFalse(TvDiagnosticPolicy.allowedPeer(-1, -1))
-    }
-
     @Test fun onlyNavigationKeysAndBoundedLabels() {
         assertTrue((19..23).all(TvDiagnosticPolicy::navigationKey))
         assertTrue(TvDiagnosticPolicy.navigationKey(4))
