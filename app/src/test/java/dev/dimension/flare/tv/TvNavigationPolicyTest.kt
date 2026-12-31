@@ -62,6 +62,18 @@ class TvNavigationPolicyTest {
         assertEquals(53.55f, TvLanePolicy.pixelsPerFrame(900, 200_000_000L), 0.05f)
     }
 
+    @Test fun previewViewportPreservesValidRatiosAndBoundsExtremeContainers() {
+        assertEquals(16f / 9f, TvLanePolicy.previewAspectRatio(16f / 9f), 0.001f)
+        assertEquals(0.75f, TvLanePolicy.previewAspectRatio(0.5f), 0.001f)
+        assertEquals(2.4f, TvLanePolicy.previewAspectRatio(8f), 0.001f)
+        assertEquals(16f / 9f, TvLanePolicy.previewAspectRatio(Float.NaN), 0.001f)
+    }
+
+    @Test fun returningFocusRevealsClippedCard() {
+        assertEquals(-84f, TvLanePolicy.revealDistance(TvLaneItem(1, 0, -84, 300), 0, 900, true))
+        assertEquals(100f, TvLanePolicy.revealDistance(TvLaneItem(1, 0, 800, 200), 0, 900, true))
+    }
+
     @Test fun videoDurationOnlyWhenKnown() {
         assertEquals("0:52", TvVideoDuration.format(52000))
         assertEquals("1:01:02", TvVideoDuration.format(3662000))

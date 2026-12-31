@@ -32,6 +32,9 @@ import dev.dimension.flare.ui.component.platform.PlatformDropdownMenu
 import dev.dimension.flare.ui.component.platform.PlatformDropdownMenuItem
 import dev.dimension.flare.ui.component.platform.PlatformTextButton
 import dev.dimension.flare.ui.model.UiState
+import dev.dimension.flare.ui.model.asTimelinePostItem
+import dev.dimension.flare.ui.component.LocalTimelineAppearance
+import androidx.compose.runtime.staticCompositionLocalOf
 import dev.dimension.flare.ui.presenter.status.StatusContextPresenter
 import dev.dimension.flare.ui.strings.ComposeUiString
 import dev.dimension.flare.ui.strings.composeString
@@ -105,12 +108,13 @@ public fun LazyStaggeredGridScope.statusDetailBodyItems(
     tabs: @Composable () -> Unit = { StatusDetailTabs(state) },
     controlsDivider: @Composable () -> Unit = {},
     suppressMirroredHeaderError: Boolean = false,
+    includeControls: Boolean = true,
 ) {
     if (suppressMirroredHeaderError && state.header.isEmpty() && state.current is UiState.Error) {
         return
     }
     // Keep the controls from becoming the scroll anchor before the post arrives.
-    if (state.header.isNotEmpty() && (state.tabs.size > 1 || state.filters.isNotEmpty())) {
+    if (includeControls && state.header.isNotEmpty() && (state.tabs.size > 1 || state.filters.isNotEmpty())) {
         item(key = "status_detail_controls", span = StaggeredGridItemSpan.FullLine) {
             Column(Modifier.fillMaxWidth()) {
                 StatusDetailControls(state, tabs)
@@ -137,7 +141,7 @@ public fun LazyStaggeredGridScope.statusDetailBodyItems(
 }
 
 @Composable
-private fun StatusDetailControls(
+public fun StatusDetailControls(
     state: StatusContextPresenter.State,
     tabs: @Composable () -> Unit,
 ) {
@@ -182,4 +186,20 @@ private fun StatusDetailTabs(state: StatusContextPresenter.State) {
         selectedIndex = state.tabs.indexOfFirst { it.id == state.selectedTabId },
         onTabSelected = { state.selectTab(state.tabs[it].id) },
     )
+}
+
+// Provided only inside the TV detail pane when its actions are rendered in
+// a fixed footer. Parent/quoted posts retain their own existing actions.
+public val LocalTvPinnedDetailActions: androidx.compose.runtime.ProvidableCompositionLocal<Boolean> =
+    staticCompositionLocalOf { false }
+
+@Composable
+public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: Modifier = Modifier) {
+    val current = when (val value = state.current) {
+        is UiState.Success -> value.data.asTimelinePostItem()?.displayPost
+        else -> null
+    } ?: return
+    if (current.hasVisiblePostActions(LocalTimelineAppearance.current, isDetail = true)) {
+        StatusActions(current.actions, modifier = modifier.fillMaxWidth())
+    }
 }

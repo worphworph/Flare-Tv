@@ -4,6 +4,8 @@ package dev.dimension.flare.ui.component.status
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -83,6 +85,7 @@ public fun LazyStatusVerticalStaggeredGrid(
     allowGalleryMode: Boolean = false,
     cardGridPadding: Dp? = null,
     tvReadingScroll: Boolean = false,
+    tvReadingNextFocus: FocusRequester? = null,
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
     val displayMode = LocalTimelineAppearance.current.timelineDisplayMode
@@ -153,6 +156,7 @@ public fun LazyStatusVerticalStaggeredGrid(
     val tvNavigation = remember(state, playbackScope, railFocus) { TvGridNavigation(state, playbackScope, railFocus) }
     DisposableEffect(tvNavigation) { onDispose { tvNavigation.cancelHold() } }
     val readingFocus = remember { FocusRequester() }
+    val readingTargets = remember { TvReadingTargets(readingFocus) }
     var readingJob by remember { mutableStateOf<Job?>(null) }
     var readingFocused by remember { mutableStateOf(false) }
     var pendingReading by remember { mutableStateOf<Int?>(null) }
@@ -166,20 +170,29 @@ public fun LazyStatusVerticalStaggeredGrid(
             val down = event.key == Key.DirectionDown
             if (!readingFocused || (event.key != Key.DirectionUp && !down)) false
             else {
-                if (event.type == KeyEventType.KeyDown) {
-                    val direction = if (down) 1 else -1
-                    if (readingJob?.isActive == true) pendingReading = direction
-                    else readingJob = playbackScope.launch {
-                        var next: Int? = direction
-                        while (next != null && readingFocused) {
-                            pendingReading = null
-                            val height = state.layoutInfo.viewportSize.height.coerceAtLeast(1)
-                            state.animateScrollBy(height * 0.28f * next, tween(220, easing = FastOutSlowInEasing))
-                            next = pendingReading
+                val canScroll = if (down) state.canScrollForward else state.canScrollBackward
+                if (event.type == KeyEventType.KeyDown && down && readingTargets.focusVisibleMedia()) {
+                    true
+                } else if (!canScroll) {
+                    if (down && event.type == KeyEventType.KeyDown && tvReadingNextFocus != null) {
+                        runCatching { tvReadingNextFocus.requestFocus() }.getOrDefault(false)
+                    } else false
+                } else {
+                    if (event.type == KeyEventType.KeyDown) {
+                        val direction = if (down) 1 else -1
+                        if (readingJob?.isActive == true) pendingReading = direction
+                        else readingJob = playbackScope.launch {
+                            var next: Int? = direction
+                            while (next != null && readingFocused) {
+                                pendingReading = null
+                                val height = state.layoutInfo.viewportSize.height.coerceAtLeast(1)
+                                state.animateScrollBy(height * 0.28f * next, tween(220, easing = FastOutSlowInEasing))
+                                next = pendingReading
+                            }
                         }
                     }
+                    true
                 }
-                true
             }
         }
         .focusable() else Modifier
@@ -199,6 +212,7 @@ public fun LazyStatusVerticalStaggeredGrid(
         }
     CompositionLocalProvider(
         LocalIsScrollingInProgress provides state.isScrollInProgress,
+        LocalTvReadingTargets provides readingTargets.takeIf { tv && tvReadingScroll },
         LocalTimelinePlayback provides playback,
         LocalMultipleColumns provides bigScreen,
         LocalTvGridNavigation provides if (tv && !isGallery && !tvReadingScroll) tvNavigation else null,
@@ -207,7 +221,7 @@ public fun LazyStatusVerticalStaggeredGrid(
     ) {
         LazyVerticalStaggeredGrid(
             modifier =
-                gridModifier.then(readingModifier).onGloballyPositioned {
+                gridModifier.then(readingModifier).then(if (tv && !tvReadingScroll) Modifier.focusRestorer().focusGroup() else Modifier).onGloballyPositioned {
                     val bounds = Rect(it.positionInWindow(), it.size.toSize())
                     // Scaffold/window padding reserves the area occupied by bars.
                     val viewport =
@@ -220,6 +234,7 @@ public fun LazyStatusVerticalStaggeredGrid(
                             )
                         }
                     playback.viewport = viewport.intersect(it.boundsInWindow())
+                    readingTargets.viewport = viewport.intersect(it.boundsInWindow())
                 },
             columns = if (plainTimeline) StaggeredGridCells.Fixed(1) else effectiveColumns,
             state = state,

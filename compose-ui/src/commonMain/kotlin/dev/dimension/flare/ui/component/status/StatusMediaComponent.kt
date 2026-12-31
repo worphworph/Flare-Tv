@@ -30,7 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.onGloballyPositioned
 import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -497,7 +503,7 @@ internal fun Modifier.expandHorizontally(
 
 private val CarouselItemSpacing = 4.dp
 
-private val UiMedia.carouselAspectRatio: Float
+internal val UiMedia.carouselAspectRatio: Float
     get() {
         val ratio =
             when (this) {
@@ -559,6 +565,19 @@ private fun StatusMediaItem(
         } else {
             FlareDividerDefaults.color
         }
+    val tv = LocalTvNavigation.current
+    val readingTargets = LocalTvReadingTargets.current.takeIf { !hideSensitive }
+    val mediaFocus = remember(media.url) { FocusRequester() }
+    var mediaFocused by remember(media.url) { mutableStateOf(false) }
+    DisposableEffect(readingTargets, mediaFocus) {
+        onDispose { readingTargets?.remove(mediaFocus) }
+    }
+    val focusModifier = if (tv) Modifier
+        .focusRequester(mediaFocus)
+        .onFocusChanged { mediaFocused = it.hasFocus }
+        .onGloballyPositioned { readingTargets?.positioned(mediaFocus, Rect(it.positionInWindow(), it.size.toSize())) }
+        .border(if (mediaFocused) 3.dp else Dp.Hairline, if (mediaFocused) PlatformTheme.colorScheme.primary else borderColor, shape)
+        else Modifier
     var isMenuExpanded by remember(media.url) {
         mutableStateOf(false)
     }
@@ -578,6 +597,7 @@ private fun StatusMediaItem(
                 Modifier
                     .let { if (fillContainer) it.fillMaxSize() else it }
                     .clipToBounds()
+                    .then(focusModifier)
                     .pointerHoverIcon(PointerIcon.Hand)
             if (mediaActionConfig != null && !hideSensitive) {
                 TimelineMediaMenuBox(
@@ -613,8 +633,8 @@ private fun StatusMediaItem(
                         media = media,
                         modifier = if (fillContainer) Modifier.fillMaxSize() else Modifier,
                         keepAspectRatio = keepAspectRatio,
-                        contentScale = contentScale,
-                        previewFromPost = previewFromPost && !hideSensitive,
+                        contentScale = if (tv) ContentScale.Fit else contentScale,
+                        previewFromPost = (previewFromPost || mediaFocused) && !hideSensitive,
                     )
                 }
             } else {

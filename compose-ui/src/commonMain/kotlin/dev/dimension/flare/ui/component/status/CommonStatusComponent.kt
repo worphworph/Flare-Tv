@@ -228,7 +228,7 @@ public fun CommonStatusComponent(
             item.hasVisiblePostActions(
                 appearance = appearanceSettings,
                 isDetail = isDetail,
-                forceHideActions = forceHideActions,
+                forceHideActions = forceHideActions || (isDetail && LocalTvPinnedDetailActions.current),
             )
         val replyBeforeAttachments = replyToHandle != null && !isGalleryFallback && !hasBodyAfterReply
         val replyBeforeFooter = replyBeforeAttachments && !showsAttachments

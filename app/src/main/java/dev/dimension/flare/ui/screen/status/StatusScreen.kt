@@ -1,5 +1,7 @@
 package dev.dimension.flare.ui.screen.status
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -14,6 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +52,9 @@ import dev.dimension.flare.ui.component.adaptive.PrimaryWidthStrategy
 import dev.dimension.flare.ui.component.adaptive.SplitPaneMode
 import dev.dimension.flare.ui.component.platform.isCompatScreen
 import dev.dimension.flare.ui.component.status.LazyStatusVerticalStaggeredGrid
+import dev.dimension.flare.ui.component.status.LocalTvPinnedDetailActions
+import dev.dimension.flare.ui.component.status.TvPinnedDetailActions
+import dev.dimension.flare.ui.component.status.StatusDetailControls
 import dev.dimension.flare.ui.component.status.statusDetail
 import dev.dimension.flare.ui.component.status.statusDetailBodyItems
 import dev.dimension.flare.ui.component.status.statusDetailHeaderItems
@@ -75,10 +86,11 @@ internal fun StatusDetailScreenContent(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
 ) {
+    val tv = LocalTvNavigation.current
     val plainMode = LocalTimelineAppearance.current.timelineDisplayMode == TimelineDisplayMode.Plain
     val replyListState = rememberLazyStaggeredGridState()
     val topAppBarScrollBehavior =
-        if (LocalGlobalAppearance.current.bottomBarBehavior == BottomBarBehavior.AlwaysShow) {
+        if (tv || LocalGlobalAppearance.current.bottomBarBehavior == BottomBarBehavior.AlwaysShow) {
             TopAppBarDefaults.pinnedScrollBehavior()
         } else {
             TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -162,17 +174,34 @@ internal fun StatusDetailScreenContent(
                 )
             },
             primaryPane = { _, padding ->
-                LazyStatusVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(1),
-                    tvReadingScroll = true,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = padding,
-                ) {
-                    statusDetailHeaderItems(
-                        state = state,
-                        statusKey = statusKey,
-                        splitFallback = true,
-                    )
+                if (tv) {
+                    Column(Modifier.fillMaxSize().padding(padding).testTag("tv-detail-primary")) {
+                        val actionsFocus = remember { FocusRequester() }
+                        CompositionLocalProvider(LocalTvPinnedDetailActions provides true) {
+                            LazyStatusVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(1),
+                                tvReadingScroll = true,
+                                tvReadingNextFocus = actionsFocus,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            ) {
+                                statusDetailHeaderItems(state, statusKey, splitFallback = true)
+                            }
+                        }
+                        TvPinnedDetailActions(
+                            state,
+                            Modifier.focusRequester(actionsFocus).focusGroup()
+                                .padding(horizontal = 8.dp, vertical = 6.dp).testTag("tv-detail-actions"),
+                        )
+                    }
+                } else {
+                    LazyStatusVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Fixed(1),
+                        tvReadingScroll = true,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = padding,
+                    ) {
+                        statusDetailHeaderItems(state, statusKey, splitFallback = true)
+                    }
                 }
             },
             secondaryPane = { _, padding ->
@@ -183,18 +212,39 @@ internal fun StatusDetailScreenContent(
                     modifier = Modifier.fillMaxSize(),
                     indicatorPadding = padding,
                     content = {
-                        LazyStatusVerticalStaggeredGrid(
-                            modifier = Modifier.fillMaxSize(),
-                            state = replyListState,
-                            contentPadding = padding,
-                        ) {
-                            statusDetailBodyItems(
-                                state = state,
-                                statusKey = statusKey,
-                                tabs = { StatusDetailTabs(state, pillTabs = !plainMode) },
-                                controlsDivider = { StatusDetailControlsDivider(plainMode) },
-                                suppressMirroredHeaderError = true,
-                            )
+                        if (tv) {
+                            Column(Modifier.fillMaxSize().padding(padding).testTag("tv-detail-secondary")) {
+                                if (state.header.isNotEmpty() && (state.tabs.size > 1 || state.filters.isNotEmpty())) {
+                                    Column(Modifier.fillMaxWidth().focusGroup().testTag("tv-detail-controls")) {
+                                        StatusDetailControls(state) { StatusDetailTabs(state, pillTabs = !plainMode) }
+                                        StatusDetailControlsDivider(plainMode)
+                                    }
+                                }
+                                LazyStatusVerticalStaggeredGrid(
+                                    columns = StaggeredGridCells.Fixed(1),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    state = replyListState,
+                                ) {
+                                    statusDetailBodyItems(
+                                        state = state, statusKey = statusKey,
+                                        suppressMirroredHeaderError = true, includeControls = false,
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyStatusVerticalStaggeredGrid(
+                                modifier = Modifier.fillMaxSize(),
+                                state = replyListState,
+                                contentPadding = padding,
+                            ) {
+                                statusDetailBodyItems(
+                                    state = state,
+                                    statusKey = statusKey,
+                                    tabs = { StatusDetailTabs(state, pillTabs = !plainMode) },
+                                    controlsDivider = { StatusDetailControlsDivider(plainMode) },
+                                    suppressMirroredHeaderError = true,
+                                )
+                            }
                         }
                     },
                 )

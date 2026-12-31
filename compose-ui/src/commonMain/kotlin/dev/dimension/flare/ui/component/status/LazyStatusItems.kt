@@ -87,7 +87,8 @@ public fun LazyStaggeredGridScope.status(
                     }
                 val mode = LocalEffectiveTimelineDisplayMode.current
                 val navigation = LocalTvGridNavigation.current.takeIf {
-                    detailStatusKey == null && (item is UiTimelineV2.Post || item is UiTimelineV2.TimelinePostItem)
+                    (item is UiTimelineV2.Post || item is UiTimelineV2.TimelinePostItem) &&
+                        (detailStatusKey == null || item.asTimelinePostItem()?.displayPost?.statusKey != detailStatusKey)
                 }
                 val requester = remember(item?.stableItemKey) { FocusRequester() }
                 val postFocused = remember(item?.stableItemKey) { mutableStateOf(false) }

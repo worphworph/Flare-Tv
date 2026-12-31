@@ -10,6 +10,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.onFocusChanged
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +78,8 @@ public fun StatusActionButton(
     iconWidth: Dp = minOf(iconSize, StatusComponentDefaults.actionIconSlotWidth),
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val tv = LocalTvNavigation.current
+    var focused by remember { mutableStateOf(false) }
     val appearanceSettings = LocalTimelineAppearance.current
     val density = LocalDensity.current
     val textLineHeight = PlatformTextStyle.current.lineHeight
@@ -139,7 +146,7 @@ public fun StatusActionButton(
                 modifier =
                     Modifier
                         .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-                        .clickable(
+                        .then(if (tv) Modifier else Modifier.clickable(
                             onClick = onClicked,
                             enabled = enabled,
                             interactionSource = interactionSource,
@@ -149,7 +156,7 @@ public fun StatusActionButton(
                                     radius = 20.dp,
                                     color = Color.Unspecified,
                                 ),
-                        ).size(
+                        )).size(
                             width = iconSlotWidth,
                             height = iconSlotHeight,
                         ).wrapContentSize()
@@ -161,6 +168,11 @@ public fun StatusActionButton(
     Row(
         modifier =
             modifier
+                .then(if (tv) Modifier
+                    .heightIn(min = 38.dp)
+                    .onFocusChanged { focused = it.isFocused }
+                    .border(if (focused) 2.dp else 0.dp, if (focused) PlatformTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(8.dp))
+                    .clickable(enabled = enabled, onClick = onClicked) else Modifier)
                 .then(accessibilityModifier)
                 .alpha(if (enabled) 1f else 0.4f)
                 .padding(StatusComponentDefaults.actionButtonPadding),
@@ -204,12 +216,12 @@ public fun StatusActionButton(
                         Modifier
                             .then(if (isStretched) Modifier.clipToBounds() else Modifier)
                             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-                            .clickable(
+                            .then(if (tv) Modifier else Modifier.clickable(
                                 onClick = onClicked,
                                 enabled = enabled,
                                 interactionSource = interactionSource,
                                 indication = null,
-                            ),
+                            )),
                 )
             }
         }

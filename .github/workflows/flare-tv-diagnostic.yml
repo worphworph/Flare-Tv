@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 45
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-      BUILD_VERSION: 1.8.3-tv8
-      BUILD_NUMBER: 183008
+      BUILD_VERSION: 1.8.3-tv9
+      BUILD_NUMBER: 183009
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -53,6 +53,20 @@ jobs:
           PY
       - name: Validate diagnostic logic
         run: ./gradlew :app:testDebugUnitTest --tests 'dev.dimension.flare.tv.*' --stacktrace
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ./gradlew --stop || true
+      - name: Verify TV detail controls stay visible
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvSplitKeepsReplyControlsOutsideScrollingList --stacktrace
       - name: Build signed TV APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Verify result
@@ -63,15 +77,15 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signing-report.txt
           grep -Fi "54c83fd910ad3c969d4f52cd0b5d9d9ae818874cec24d308b2ccaa19d7439ba1" signing-report.txt
-          cp "$APK" Flare-TV-1.8.3-tv8.apk
-          sha256sum Flare-TV-1.8.3-tv8.apk > Flare-TV-1.8.3-tv8.apk.sha256
-          cat Flare-TV-1.8.3-tv8.apk.sha256
+          cp "$APK" Flare-TV-1.8.3-tv9.apk
+          sha256sum Flare-TV-1.8.3-tv9.apk > Flare-TV-1.8.3-tv9.apk.sha256
+          cat Flare-TV-1.8.3-tv9.apk.sha256
       - uses: actions/upload-artifact@v7
         with:
-          name: flare-tv-1.8.3-tv8
+          name: flare-tv-1.8.3-tv9
           path: |
-            Flare-TV-1.8.3-tv8.apk
-            Flare-TV-1.8.3-tv8.apk.sha256
+            Flare-TV-1.8.3-tv9.apk
+            Flare-TV-1.8.3-tv9.apk.sha256
           if-no-files-found: error
       - name: Delete signing files
         if: always()

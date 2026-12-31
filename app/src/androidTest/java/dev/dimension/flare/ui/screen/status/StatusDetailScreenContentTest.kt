@@ -51,6 +51,7 @@ import dev.dimension.flare.data.model.appearance.GlobalAppearance
 import dev.dimension.flare.data.model.appearance.TimelineAppearance
 import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.model.MicroBlogKey
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.adaptive.FoldHinge
@@ -132,6 +133,30 @@ class StatusDetailScreenContentTest {
                 .value()
         assertEquals(0f, scrollPosition, 0.001f)
         choice(UiStrings.Replies).assertIsSelected()
+    }
+
+    @Test
+    fun tvSplitKeepsReplyControlsOutsideScrollingList() {
+        val root = post("xQt", "x.com", "tv-root", "Test", "A long post")
+        show(
+            root = root,
+            primaryTab = UiStrings.Replies,
+            secondaryTab = UiStrings.Quotes,
+            filterOptions = listOf(UiStrings.Relevance),
+            contents = mapOf(UiStrings.Relevance to page(root, "replies", "Reply", "Another reply")),
+            size = DpSize(1200.dp, 675.dp),
+            tv = true,
+        )
+        compose.onNodeWithTag("tv-detail-primary").assertIsDisplayed()
+        compose.onNodeWithTag("tv-detail-controls").assertIsDisplayed()
+        compose.onNodeWithTag("tv-detail-actions").assertIsDisplayed()
+        filter().assertIsDisplayed()
+        choice(UiStrings.Replies).assertIsSelected()
+        val replyGrid = compose.onNode(verticalScroll and hasAnyAncestor(androidx.compose.ui.test.hasTestTag("tv-detail-secondary")))
+        replyGrid.performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> scroll(0f, 600f) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("tv-detail-controls").assertIsDisplayed()
+        filter().assertIsDisplayed()
     }
 
     @Test
@@ -398,6 +423,7 @@ class StatusDetailScreenContentTest {
         size: DpSize = defaultSize,
         paneWidth: () -> Dp = { size.width },
         tabletop: () -> Boolean = { false },
+        tv: Boolean = false,
     ) {
         val flows = contents.mapValues { (_, posts) -> flowOf(posts) }
         val loading = emptyFlow<List<UiTimelineV2>>()
@@ -454,6 +480,7 @@ class StatusDetailScreenContentTest {
                                 null
                             }
                         CompositionLocalProvider(
+                            LocalTvNavigation provides tv,
                             LocalGlobalAppearance provides GlobalAppearance(bottomBarBehavior = BottomBarBehavior.AlwaysShow),
                             LocalTimelineAppearance provides TimelineAppearance(showTranslateButton = false),
                             LocalFoldHingeOverride provides hinge,

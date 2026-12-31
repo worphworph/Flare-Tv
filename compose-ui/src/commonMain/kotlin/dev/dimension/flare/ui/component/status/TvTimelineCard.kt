@@ -7,17 +7,26 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +67,7 @@ import kotlinx.coroutines.delay
 
 /**
  * The TV feed is a summary, not an embedded full post screen. One focus target,
- * fixed card dimensions and at most one reserved thumbnail. Opening the post
+ * bounded text preview and a reserved thumbnail with uncropped media. Opening the post
  * still uses the upstream click event and the complete original detail screen.
  */
 @Composable
@@ -72,6 +81,7 @@ internal fun TvTimelineCard(
     val uri = LocalUriHandler.current
     val single = !LocalMultipleColumns.current
     val scrolling = LocalIsScrollingInProgress.current
+    val navigation = LocalTvGridNavigation.current
     var focused by remember(item.stableItemKey) { mutableStateOf(false) }
     var menu by remember(item.stableItemKey) { mutableStateOf(false) }
     val warning = post.contentWarning?.original?.innerText.orEmpty()
@@ -91,24 +101,62 @@ internal fun TvTimelineCard(
     val autoplay = appearance.videoAutoplay == VideoAutoplay.ALWAYS ||
         (appearance.videoAutoplay == VideoAutoplay.WIFI && wifi)
     var previewReady by remember(item.stableItemKey, media?.url) { mutableStateOf(false) }
-    LaunchedEffect(focused, scrolling, autoplay, media?.url, menu) {
+    LaunchedEffect(focused, scrolling, autoplay, media?.url) {
         previewReady = false
-        if (focused && !scrolling && autoplay && !menu && video != null) {
+        if (focused && !scrolling && autoplay && video != null) {
             delay(500L)
             previewReady = true
         }
     }
     val openPost = { post.onClicked.invoke(ClickContext(launcher = uri::openUri)) }
     val openVideo = { post.openMedia(mediaIndex, uri::openUri) }
+    val scope = rememberCoroutineScope()
+    var okJob by remember(item.stableItemKey) { mutableStateOf<Job?>(null) }
+    var okHeld by remember(item.stableItemKey) { mutableStateOf(false) }
+    var openedLong by remember(item.stableItemKey) { mutableStateOf(false) }
+    DisposableEffect(item.stableItemKey) { onDispose { okJob?.cancel() } }
+    val okModifier = if (video != null) Modifier.onPreviewKeyEvent { event ->
+        if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
+            false
+        } else {
+            when (event.type) {
+                KeyEventType.KeyDown -> {
+                    if (!okHeld) {
+                        okHeld = true
+                        openedLong = false
+                        okJob = scope.launch {
+                            delay(TvLanePolicy.longPressMillis)
+                            openedLong = true
+                            openPost()
+                        }
+                    }
+                    true
+                }
+                KeyEventType.KeyUp -> {
+                    if (okHeld) {
+                        okHeld = false
+                        okJob?.cancel()
+                        if (!openedLong) openVideo()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    } else Modifier
     val postLabel = composeString(ComposeUiString.status_open_post)
     val playLabel = composeString(ComposeUiString.media_play_video)
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(TvLanePolicy.compactCardHeight(single).dp)
             .focusRequester(requester)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) navigation?.onFocused(item.stableItemKey)
+                else { okJob?.cancel(); okHeld = false }
+            }
+            .then(okModifier)
             .clip(shape)
             .background(PlatformTheme.colorScheme.card)
             .border(if (focused) 2.dp else 1.dp, if (focused) PlatformTheme.colorScheme.primary else PlatformTheme.colorScheme.outline.copy(alpha = .30f), shape)
@@ -116,7 +164,7 @@ internal fun TvTimelineCard(
                 onClickLabel = if (video != null) playLabel else postLabel,
                 onClick = { if (video != null) openVideo() else openPost() },
                 onLongClickLabel = postLabel,
-                onLongClick = { menu = true },
+                onLongClick = { if (video != null) openPost() else menu = true },
             )
             .padding(12.dp),
     ) {
@@ -134,29 +182,32 @@ internal fun TvTimelineCard(
             item.presentation.message?.user?.let { user ->
                 PlatformText("↻ " + user.name.innerText, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    PlatformText(body, style = PlatformTheme.typography.postBody, maxLines = if (media != null) 5 else 8, overflow = TextOverflow.Ellipsis)
-                    if (video != null) {
-                        PlatformText("OK: " + playLabel + " · " + postLabel + " (OK…)", color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                if (media != null) {
-                    Box(Modifier.width(if (single) 220.dp else 145.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))) {
+            PlatformText(body, style = PlatformTheme.typography.postBody, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+            if (video != null) {
+                PlatformText("OK: " + playLabel + " · " + postLabel + " (OK…)", color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (media != null) {
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val ratio = TvLanePolicy.previewAspectRatio(media.carouselAspectRatio)
+                    val mediaWidth = minOf(maxWidth, (if (single) 260.dp else 200.dp) * ratio)
+                    Box(
+                        Modifier.width(mediaWidth).aspectRatio(ratio)
+                            .clip(RoundedCornerShape(8.dp)).background(Color.Black),
+                    ) {
                         val preview = media.preview
                         // One stable poster always occupies the exact same box.
-                        NetworkImage(preview, contentDescription = media.description, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        NetworkImage(preview, contentDescription = media.description, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                         if (video != null) {
-                            if (previewReady && focused && !scrolling && autoplay && !menu) {
+                            if (previewReady && focused && !scrolling && autoplay) {
                                 PlatformVideoPlayer(
                                     media = video, contentDescription = media.description,
                                     modifier = Modifier.fillMaxSize(), muted = true,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.Fit,
                                     loadingPlaceholder = {
-                                        NetworkImage(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        NetworkImage(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                     },
                                     errorContent = {
-                                        NetworkImage(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        NetworkImage(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                     },
                                 )
                             } else {
@@ -179,11 +230,9 @@ internal fun TvTimelineCard(
                 }
             }
         }
-        // The full article, all attachments and reposter profile remain accessible.
         if (menu) {
             PlatformDropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
                 PlatformDropdownMenuItem(text = { PlatformText(postLabel) }, onClick = { menu = false; openPost() })
-                if (video != null) PlatformDropdownMenuItem(text = { PlatformText(playLabel) }, onClick = { menu = false; openVideo() })
                 item.presentation.message?.user?.let { user ->
                     PlatformDropdownMenuItem(text = { PlatformText("↻ " + user.name.innerText) }, onClick = {
                         menu = false; user.onClicked.invoke(ClickContext(launcher = uri::openUri))

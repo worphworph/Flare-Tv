@@ -29,9 +29,14 @@ public data class TvLaneItem(public val index: Int, public val lane: Int, public
 }
 
 public object TvLanePolicy {
+    public const val longPressMillis: Long = 500L
     public fun useSingleColumn(tv: Boolean, plain: Boolean): Boolean = tv && plain
 
     public fun compactCardHeight(single: Boolean): Int = if (single) 174 else 220
+
+    // Bound the reserved viewport, never the actual image/video which is fitted.
+    public fun previewAspectRatio(ratio: Float): Float =
+        if (ratio.isFinite() && ratio > 0f) ratio.coerceIn(0.75f, 2.4f) else 16f / 9f
 
     public fun showCompactMedia(showMedia: Boolean, warningHidden: Boolean, sensitive: Boolean, showSensitive: Boolean): Boolean =
         showMedia && !warningHidden && (!sensitive || showSensitive)
@@ -207,6 +212,17 @@ internal class TvGridNavigation(
                 }
             }
         }
+    }
+
+    // Native focus restoration, including Back from a detail view, must reveal
+    // the returning tile. During controlled movement the lane controller owns scrolling.
+    fun onFocused(key: Any) {
+        if (moving?.isActive == true || holding) return
+        val item = itemFor(key) ?: return
+        val layout = state.layoutInfo
+        val distance = TvLanePolicy.revealDistance(item, layout.viewportStartOffset, layout.viewportEndOffset, true)
+        if (abs(distance) < 1f) return
+        moving = scope.launch { scroll(distance) }
     }
 
     fun register(key: Any, requester: FocusRequester) { requesters[key] = requester }
