@@ -122,7 +122,7 @@ internal fun TimelineFilterDialog(
             TextButton(
                 onClick = {
                     onConfirm(
-                        filterConfig.copy(
+                        TimelineFilterConfig(
                             excludedKinds = kindOptions.filterNot { it in selectedKinds },
                             excludedContents = contentOptions.filterNot { it in selectedContents },
                         ),

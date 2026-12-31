@@ -20,9 +20,10 @@ import dev.dimension.flare.ui.screen.home.TimelineScreen
 internal fun EntryProviderScope<NavKey>.listEntryBuilder(
     navigate: (Route) -> Unit,
     onBack: () -> Unit,
+    tv: Boolean = false,
 ) {
     entry<Route.Lists.List>(
-        metadata = ListDetailSceneStrategy.listPane(
+        metadata = if (tv) emptyMap() else ListDetailSceneStrategy.listPane(
             sceneKey = "Lists",
             detailPlaceholder = {
                 ListDetailPlaceholder()
@@ -54,7 +55,7 @@ internal fun EntryProviderScope<NavKey>.listEntryBuilder(
     }
 
     entry<Route.Lists.Detail>(
-        metadata = ListDetailSceneStrategy.detailPane(
+        metadata = if (tv) emptyMap() else ListDetailSceneStrategy.detailPane(
             sceneKey = "Lists",
         )
     ) { args ->

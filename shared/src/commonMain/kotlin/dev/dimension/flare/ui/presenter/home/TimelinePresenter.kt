@@ -694,16 +694,10 @@ private fun String.matches(filter: KeywordFilterPattern): Boolean =
     }
 
 internal fun UiTimelineV2.matchesTimelineFilter(filterConfig: TimelineFilterConfig): Boolean {
-    if (filterConfig.excludedKinds.isEmpty() && filterConfig.excludedContents.isEmpty() && filterConfig.allowedAuthorKeys.isEmpty()) {
+    if (filterConfig.excludedKinds.isEmpty() && filterConfig.excludedContents.isEmpty()) {
         return true
     }
-    val post = asTimelinePostItem() ?: return filterConfig.allowedAuthorKeys.isEmpty()
-    if (filterConfig.allowedAuthorKeys.isNotEmpty()) {
-        // X represents retweets as the actor's outer post and the original as
-        // displayPost. Select the followed actor, never a nested quote/author.
-        val actor = post.post.user?.key ?: post.presentation.message?.user?.key
-        if (actor !in filterConfig.allowedAuthorKeys) return false
-    }
+    val post = asTimelinePostItem() ?: return true
     val traits = post.traits()
     return filterConfig.excludedKinds.none(traits.kinds::contains) &&
         filterConfig.excludedContents.none(traits.contents::contains)

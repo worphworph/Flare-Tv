@@ -2,6 +2,8 @@ package dev.dimension.flare.ui.screen.list
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,12 +17,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -39,6 +43,7 @@ import dev.dimension.flare.common.onSuccess
 import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.ui.component.BackButton
 import dev.dimension.flare.ui.component.FAIcon
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
 import dev.dimension.flare.ui.component.listCard
@@ -57,6 +62,7 @@ internal fun EditListMemberScreen(
     listId: String,
     onBack: () -> Unit,
 ) {
+    val tv = LocalTvNavigation.current
     val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val state by producePresenter {
         presenter(accountType, listId)
@@ -85,7 +91,25 @@ internal fun EditListMemberScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 stickyHeader {
-                    OutlinedTextField(
+                    if (tv) Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TvListTextField(
+                            state = state.text,
+                            label = stringResource(R.string.edit_list_member_label),
+                            placeholder = stringResource(R.string.edit_list_member_placeholder),
+                            modifier = Modifier.weight(1f),
+                            enabled = true,
+                            singleLine = true,
+                            tag = "tv-list-member-search",
+                            onDone = { state.setFilter(state.text.text.toString()) },
+                        )
+                        OutlinedButton(onClick = { state.setFilter(state.text.text.toString()) }) {
+                            Text(stringResource(R.string.edit_list_member_search))
+                        }
+                    } else OutlinedTextField(
                         state = state.text,
                         placeholder = {
                             Text(stringResource(R.string.edit_list_member_placeholder))
@@ -125,7 +149,26 @@ internal fun EditListMemberScreen(
                                 item?.first?.let {
                                     UiState.Success(it)
                                 } ?: UiState.Loading()
-                            AccountItem(
+                            if (tv && item != null) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.first.name.innerText)
+                                        Text(item.first.handle.display, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (item.second) state.removeMember(item.first.key)
+                                            else state.addMember(item.first.key)
+                                        },
+                                    ) {
+                                        Text(stringResource(if (item.second) R.string.edit_list_member_remove else R.string.edit_list_member_add))
+                                    }
+                                }
+                            } else AccountItem(
                                 modifier =
                                     Modifier
                                         .listCard(

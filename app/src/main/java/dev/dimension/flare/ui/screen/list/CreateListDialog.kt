@@ -43,6 +43,7 @@ import dev.dimension.flare.data.datasource.microblog.list.ListMetaDataType
 import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.ui.component.AvatarComponentDefaults
 import dev.dimension.flare.ui.component.FAIcon
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.NetworkImage
 import dev.dimension.flare.ui.model.onSuccess
 import dev.dimension.flare.ui.model.toUiImage
@@ -57,6 +58,7 @@ internal fun CreateListDialog(
     accountType: AccountType,
     onDismissRequest: () -> Unit,
 ) {
+    val tv = LocalTvNavigation.current
     val context = LocalContext.current
     val state by producePresenter {
         presenter(context, accountType, onDismissRequest)
@@ -139,7 +141,15 @@ internal fun CreateListDialog(
                         }
                     }
 
-                    OutlinedTextField(
+                    if (tv) TvListTextField(
+                        state = state.text,
+                        label = stringResource(R.string.list_create_name),
+                        placeholder = stringResource(R.string.list_create_name_hint),
+                        enabled = !state.isLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        tag = "tv-list-name",
+                    ) else OutlinedTextField(
                         state = state.text,
                         label = { Text(text = stringResource(id = R.string.list_create_name)) },
                         placeholder = { Text(text = stringResource(id = R.string.list_create_name_hint)) },
@@ -150,7 +160,15 @@ internal fun CreateListDialog(
                 }
                 state.supportedMetaData.onSuccess {
                     if (it.contains(ListMetaDataType.DESCRIPTION)) {
-                        OutlinedTextField(
+                        if (tv) TvListTextField(
+                            state = state.description,
+                            label = stringResource(R.string.list_create_description),
+                            placeholder = stringResource(R.string.list_create_description_hint),
+                            enabled = !state.isLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = false,
+                            tag = "tv-list-description",
+                        ) else OutlinedTextField(
                             state = state.description,
                             label = { Text(text = stringResource(id = R.string.list_create_description)) },
                             placeholder = { Text(text = stringResource(id = R.string.list_create_description_hint)) },

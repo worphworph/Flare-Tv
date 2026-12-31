@@ -89,7 +89,7 @@ internal fun Router(
                 dmEntryBuilder(stableNavigate, stableOnBack)
                 galleryEntryBuilder(stableNavigate, stableOnBack)
                 mangaEntryBuilder(stableNavigate, stableOnBack)
-                listEntryBuilder(stableNavigate, stableOnBack)
+                listEntryBuilder(stableNavigate, stableOnBack, tv)
                 mediaEntryBuilder(stableNavigate, stableOnBack, uriHandler = stableUriHandler)
                 profileEntryBuilder(stableNavigate, stableOnBack)
                 rssEntryBuilder(stableNavigate, stableOnBack)

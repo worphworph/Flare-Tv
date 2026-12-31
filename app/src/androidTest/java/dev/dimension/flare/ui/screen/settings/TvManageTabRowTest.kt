@@ -13,7 +13,9 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.dimension.flare.data.model.tab.createLocalFollowedAccountsCard
+import dev.dimension.flare.data.model.tab.TimelineSpec
+import dev.dimension.flare.data.model.tab.toUiTimelineTabItem
+import dev.dimension.flare.data.platform.CommonTimelineSpecs
 import dev.dimension.flare.model.MicroBlogKey
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,7 +28,7 @@ class TvManageTabRowTest {
     @get:Rule val compose = createComposeRule(config = ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
     @Test fun moveAndDeleteAreReachableWithoutActivatingEdit() {
-        val item = createLocalFollowedAccountsCard("test", MicroBlogKey("owner", "x.com"), "Technology", listOf(MicroBlogKey("user", "x.com")))
+        val item = CommonTimelineSpecs.list.candidate(TimelineSpec.AccountResourceData(MicroBlogKey("owner", "x.com"), "test")).toUiTimelineTabItem()
         var edited = 0
         var deleted = 0
         var displacement = 0

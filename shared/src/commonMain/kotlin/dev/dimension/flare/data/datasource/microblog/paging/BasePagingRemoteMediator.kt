@@ -11,11 +11,13 @@ import dev.dimension.flare.data.database.cache.model.DbPagingKey
 internal fun <Key : Any, T : Any, R : Any> createPagingRemoteMediator(
     database: CacheDatabase,
     pagingKey: String,
+    completeEmptyRefresh: Boolean = false,
     onLoad: suspend (pageSize: Int, request: PagingRequest) -> PagingResult<R>,
     onSaveInTransaction: suspend (request: PagingRequest, data: List<R>) -> Unit,
 ): BasePagingRemoteMediator<Key, T, R> =
     object : BasePagingRemoteMediator<Key, T, R>(database) {
         override val pagingKey: String = pagingKey
+        override val completeEmptyRefresh: Boolean = completeEmptyRefresh
 
         override suspend fun load(
             pageSize: Int,
@@ -34,6 +36,7 @@ internal abstract class BasePagingRemoteMediator<Key : Any, T : Any, R : Any>(
     private val database: CacheDatabase,
 ) : BaseRemoteMediator<Key, T>() {
     abstract val pagingKey: String
+    protected open val completeEmptyRefresh: Boolean = false
 
     @OptIn(ExperimentalPagingApi::class)
     override suspend fun doLoad(
@@ -94,7 +97,11 @@ internal abstract class BasePagingRemoteMediator<Key : Any, T : Any, R : Any>(
         return MediatorResult.Success(
             endOfPaginationReached =
                 when (loadType) {
-                    LoadType.REFRESH -> false
+                    // The member cache can already be empty: saving zero rows
+                    // may not invalidate its Room PagingSource. A confirmed
+                    // terminal empty refresh must not wait for invalidation.
+                    LoadType.REFRESH -> completeEmptyRefresh && result.data.isEmpty() &&
+                        result.nextKey == null && result.previousKey == null
                     LoadType.PREPEND -> result.previousKey == null
                     LoadType.APPEND -> result.nextKey == null
                 },

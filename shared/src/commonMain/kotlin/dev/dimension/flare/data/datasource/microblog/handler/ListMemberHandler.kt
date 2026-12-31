@@ -55,6 +55,7 @@ public class ListMemberHandler(
             remoteMediator =
                 createPagingRemoteMediator(
                     pagingKey = "${memberPagingKey}_$listId",
+                    completeEmptyRefresh = true,
                     database = database,
                     onLoad = { pageSize, request ->
                         loader.loadMembers(

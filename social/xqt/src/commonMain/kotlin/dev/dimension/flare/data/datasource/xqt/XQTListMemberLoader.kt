@@ -1,6 +1,6 @@
 package dev.dimension.flare.data.datasource.xqt
 
-import dev.dimension.flare.data.database.cache.mapper.cursor
+import dev.dimension.flare.data.database.cache.mapper.nextPageCursor
 import dev.dimension.flare.data.database.cache.mapper.users
 import dev.dimension.flare.data.datasource.microblog.loader.ListMemberLoader
 import dev.dimension.flare.data.datasource.microblog.paging.PagingRequest
@@ -24,36 +24,35 @@ internal class XQTListMemberLoader(
         request: PagingRequest,
         listId: String,
     ): PagingResult<UiProfile> {
-        val cursor = (request as? PagingRequest.Append)?.nextKey
-        val response =
-            service
-                .getListMembers(
+        var cursor = when (request) {
+            PagingRequest.Refresh -> null
+            is PagingRequest.Append -> request.nextKey
+            is PagingRequest.Prepend -> return PagingResult()
+        }
+        val visited = mutableSetOf<String?>()
+        // Pages with only a continuation cursor have no on-screen item to
+        // trigger Paging's next request. Resolve them within a bounded load.
+        repeat(4) {
+            check(visited.add(cursor)) { "X list member pagination repeated a cursor" }
+            val response =
+                service.getListMembers(
                     variables =
                         buildString {
-                            append("{\"listId\":\"${listId}\",\"count\":$pageSize")
-                            if (cursor != null) {
-                                append(",\"cursor\":\"${cursor}\"")
-                            }
+                            append("{\"listId\":\"$listId\",\"count\":$pageSize")
+                            if (cursor != null) append(",\"cursor\":\"$cursor\"")
                             append("}")
                         },
-                ).body()
-                ?.data
-                ?.list
-                ?.membersTimeline
-                ?.timeline
-                ?.instructions
-
-        val nextCursor = response?.cursor()
-
-        val result =
-            response?.users().orEmpty().mapNotNull {
-                it.render(accountKey = accountKey)
+                )
+            check(response.isSuccessful) { "Could not load X list members (HTTP ${response.code})" }
+            val instructions = requireNotNull(response.body()?.data?.list?.membersTimeline?.timeline?.instructions) {
+                "X list member response did not contain a timeline"
             }
-
-        return PagingResult(
-            data = result,
-            nextKey = nextCursor,
-        )
+            val result = instructions.users().mapNotNull { it.render(accountKey = accountKey) }
+            val next = instructions.nextPageCursor(cursor)
+            if (result.isNotEmpty() || next == null) return PagingResult(data = result, nextKey = next)
+            cursor = next
+        }
+        error("X returned several empty list member pages without reaching the end; please retry")
     }
 
     override suspend fun addMember(

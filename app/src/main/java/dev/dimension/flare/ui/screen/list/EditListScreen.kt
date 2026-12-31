@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -60,6 +61,7 @@ import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.ui.component.AvatarComponentDefaults
 import dev.dimension.flare.ui.component.BackButton
 import dev.dimension.flare.ui.component.FAIcon
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.FlareDropdownMenu
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
@@ -89,6 +91,7 @@ internal fun EditListScreen(
     toEditUser: () -> Unit,
 ) {
     val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val tv = LocalTvNavigation.current
     val context = LocalContext.current
     val state by producePresenter {
         presenter(context, accountType, listId, onBack)
@@ -209,7 +212,15 @@ internal fun EditListScreen(
                             }
                         }
 
-                        OutlinedTextField(
+                        if (tv) TvListTextField(
+                            state = state.text,
+                            label = stringResource(R.string.list_create_name),
+                            placeholder = stringResource(R.string.list_create_name_hint),
+                            enabled = !state.isLoading && state.listInfo is UiState.Success,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            tag = "tv-list-name",
+                        ) else OutlinedTextField(
                             state = state.text,
                             label = { Text(text = stringResource(id = R.string.list_create_name)) },
                             placeholder = { Text(text = stringResource(id = R.string.list_create_name_hint)) },
@@ -221,7 +232,15 @@ internal fun EditListScreen(
 
                     state.supportedMetaData.onSuccess {
                         if (it.contains(ListMetaDataType.DESCRIPTION)) {
-                            OutlinedTextField(
+                            if (tv) TvListTextField(
+                                state = state.description,
+                                label = stringResource(R.string.list_create_description),
+                                placeholder = stringResource(R.string.list_create_description_hint),
+                                enabled = !state.isLoading && state.listInfo is UiState.Success,
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = false,
+                                tag = "tv-list-description",
+                            ) else OutlinedTextField(
                                 state = state.description,
                                 label = { Text(text = stringResource(id = R.string.list_create_description)) },
                                 placeholder = { Text(text = stringResource(id = R.string.list_create_description_hint)) },
@@ -233,7 +252,14 @@ internal fun EditListScreen(
                 }
             }
             stickyHeader {
-                ListItem(
+                if (tv) {
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = toEditUser,
+                    ) {
+                        Text(stringResource(R.string.tv13_edit_list_members))
+                    }
+                } else ListItem(
                     modifier =
                         Modifier
                             .listCard(
@@ -347,18 +373,14 @@ internal fun EditListScreen(
                         )
                     }
                 }.onError {
+                    val retry = { onRetry() }
                     item {
-                        ListItem(
-                            modifier =
-                                Modifier
-                                    .listCard(
-                                        index = 1,
-                                        totalCount = 2,
-                                    ),
+                        if (tv) OutlinedButton(onClick = retry, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.list_edit_members_error) + " · " + stringResource(R.string.tv13_retry))
+                        } else ListItem(
+                            modifier = Modifier.listCard(index = 1, totalCount = 2),
                             elevation = ListItemDefaults.elevation(),
-                            content = {
-                                Text(text = stringResource(id = R.string.list_edit_members_error))
-                            },
+                            content = { Text(text = stringResource(id = R.string.list_edit_members_error)) },
                         )
                     }
                 }

@@ -26,6 +26,7 @@ import compose.icons.fontawesomeicons.solid.Plus
 import dev.dimension.flare.R
 import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.ui.component.BackButton
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
@@ -67,6 +68,7 @@ internal fun ListScreen(
     deleteList: (UiList) -> Unit,
     onBack: () -> Unit,
 ) {
+    val tv = LocalTvNavigation.current
     val state by producePresenter {
         presenter(accountType)
     }
@@ -112,7 +114,7 @@ internal fun ListScreen(
                             .padding(horizontal = screenHorizontalPadding),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
-                    uiListWithTabs(
+                    if (tv) tvListRows(state, toList, editList, deleteList) else uiListWithTabs(
                         state = state,
                         toList = toList,
                         editList = editList,

@@ -53,8 +53,8 @@ jobs:
           PY
       - name: Validate diagnostic logic
         run: ./gradlew :app:testDebugUnitTest --tests 'dev.dimension.flare.tv.*' --stacktrace
-      - name: Validate local card author filtering
-        run: ./gradlew :shared:jvmTest --tests "*TimelinePresenterFilterTest*" --stacktrace
+      - name: Validate empty list member pagination
+        run: ./gradlew :shared:jvmTest --tests "*ListMemberHandlerTest*" --stacktrace
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -68,7 +68,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvSplitKeepsReplyControlsOutsideScrollingList,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvLinksArePickableAndDuplicateUrlsAreGrouped,dev.dimension.flare.ui.screen.settings.TvColorSamplerTest,dev.dimension.flare.ui.screen.home.TvTopRefreshFocusTest,dev.dimension.flare.ui.screen.home.Tv13CardInteractionTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest --stacktrace
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvSplitKeepsReplyControlsOutsideScrollingList,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvLinksArePickableAndDuplicateUrlsAreGrouped,dev.dimension.flare.ui.screen.settings.TvColorSamplerTest,dev.dimension.flare.ui.screen.home.TvTopRefreshFocusTest,dev.dimension.flare.ui.screen.home.Tv13CardInteractionTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest,dev.dimension.flare.ui.screen.list.TvListControlsTest --stacktrace
       - name: Report failed TV test cases
         if: failure()
         run: |

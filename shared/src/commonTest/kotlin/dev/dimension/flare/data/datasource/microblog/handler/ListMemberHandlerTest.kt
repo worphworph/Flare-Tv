@@ -1,6 +1,7 @@
 package dev.dimension.flare.data.datasource.microblog.handler
 
 import androidx.paging.PagingSource
+import androidx.paging.testing.asSnapshot
 import androidx.room3.Room
 import dev.dimension.flare.RobolectricTest
 import dev.dimension.flare.data.database.cache.CacheDatabase
@@ -96,6 +97,12 @@ class ListMemberHandlerTest : RobolectricTest() {
         db.close()
         stopKoin()
     }
+
+    @Test
+    fun aNewEmptyListCompletesWithoutCacheRows() =
+        runTest {
+            assertTrue(handler.listMembers("new-empty-list").asSnapshot().isEmpty())
+        }
 
     @Test
     fun addingUncachedMemberKeepsObservedListReadableWhileRequestIsPending() =
