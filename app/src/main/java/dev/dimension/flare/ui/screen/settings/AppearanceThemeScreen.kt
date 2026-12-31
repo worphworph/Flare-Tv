@@ -230,6 +230,9 @@ internal fun AppearanceThemeScreen(
                 PostLineSpacingItem(appearance[AppearanceKeys.PostLineSpacing], state::updatePostLineSpacing)
                 if (LocalTvNavigation.current) {
                     PostParagraphSpacingItem(appearance[AppearanceKeys.PostParagraphSpacing], state::updatePostParagraphSpacing)
+                    TvAppearanceSlider(R.string.tv_scroll_speed, appearance[AppearanceKeys.TvScrollSpeed], 0.5f..2f, 14, true) { state.updateTvAppearance(AppearanceKeys.TvScrollSpeed, it) }
+                    TvAppearanceSlider(R.string.tv_media_scale, appearance[AppearanceKeys.TvMediaScale], 0.5f..1.3f, 7, true) { state.updateTvAppearance(AppearanceKeys.TvMediaScale, it) }
+                    TvAppearanceSlider(R.string.tv_corner_radius, appearance[AppearanceKeys.TvCornerRadius], 0f..24f, 23, false) { state.updateTvAppearance(AppearanceKeys.TvCornerRadius, it) }
                 }
             }
         }
@@ -295,6 +298,32 @@ private fun PostParagraphSpacingItem(initial: Float, save: (Float) -> Unit) {
     val slider = rememberSliderState(value = initial.coerceIn(0f, 1.5f), steps = 14, trackRange = 0f..1.5f)
     val title = stringResource(R.string.tv_paragraph_spacing)
     val label = "${(slider.value * 100).roundToInt()}%"
+    SegmentedListItem(
+        shapes = ListItemDefaults.last(),
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = Modifier.weight(1f))
+                Text(label, color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        supportingContent = {
+            AppearanceAdjustmentSlider(
+                state = slider,
+                decreaseDescription = stringResource(R.string.settings_post_line_spacing_decrease),
+                increaseDescription = stringResource(R.string.settings_post_line_spacing_increase),
+                onValueChangeFinished = { save(slider.value) },
+                sliderModifier = Modifier.semantics { contentDescription = title; stateDescription = label },
+            )
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun TvAppearanceSlider(titleRes: Int, initial: Float, range: ClosedFloatingPointRange<Float>, steps: Int, percent: Boolean, save: (Float) -> Unit) {
+    val slider = rememberSliderState(value = initial.coerceIn(range), steps = steps, trackRange = range)
+    val title = stringResource(titleRes)
+    val label = if (percent) "${(slider.value * 100).roundToInt()}%" else "${slider.value.roundToInt()} dp"
     SegmentedListItem(
         shapes = ListItemDefaults.last(),
         content = {

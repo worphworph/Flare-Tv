@@ -2,6 +2,9 @@ package dev.dimension.flare.ui.theme
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.dimension.flare.ui.component.LocalGlobalAppearance
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -78,21 +81,22 @@ public object ListCardShapes {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-public fun ListItemDefaults.first(): ListItemShapes = ListItemDefaults.segmentedShapes(0, 2)
+public fun ListItemDefaults.first(): ListItemShapes = ListItemDefaults.segmentedShapes2(0, 2)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-public fun ListItemDefaults.item(): ListItemShapes = ListItemDefaults.segmentedShapes(1, 3)
+public fun ListItemDefaults.item(): ListItemShapes = ListItemDefaults.segmentedShapes2(1, 3)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-public fun ListItemDefaults.last(): ListItemShapes = ListItemDefaults.segmentedShapes(1, 2)
+public fun ListItemDefaults.last(): ListItemShapes = ListItemDefaults.segmentedShapes2(1, 2)
 
 @Composable
 public fun ListItemDefaults.segmentedShapes2(
     index: Int,
     count: Int,
 ): ListItemShapes {
+    if (LocalTvNavigation.current) return tvShapes(index, count)
     if (count == 1) {
         return ListItemDefaults.single()
     } else {
@@ -106,6 +110,7 @@ public fun ListItemDefaults.segmentedShapes2(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 public fun ListItemDefaults.single(): ListItemShapes {
+    if (LocalTvNavigation.current) return tvShapes(0, 1)
     val first = first()
     val last = last()
     val firstShape = first.shape
@@ -121,4 +126,14 @@ public fun ListItemDefaults.single(): ListItemShapes {
     } else {
         return ListItemDefaults.segmentedShapes(0, 1)
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun tvShapes(index: Int, count: Int): ListItemShapes {
+    val radius = LocalGlobalAppearance.current.tvCornerRadius.coerceIn(0f, 24f).dp
+    val top = if (index == 0) radius else 0.dp
+    val bottom = if (index == count - 1) radius else 0.dp
+    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+    return ListItemDefaults.shapes(shape = shape, selectedShape = shape, pressedShape = shape, focusedShape = shape, hoveredShape = shape, draggedShape = shape)
 }

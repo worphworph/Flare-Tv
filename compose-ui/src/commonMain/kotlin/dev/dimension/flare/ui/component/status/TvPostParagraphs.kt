@@ -1,5 +1,16 @@
 package dev.dimension.flare.ui.component.status
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.dimension.flare.ui.component.platform.PlatformText
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -59,4 +70,41 @@ internal fun normalizeTvRichParagraphs(text: UiRichText): UiRichText {
         flush()
     }
     return text.copy(renderRuns = blocks.toImmutableList())
+}
+
+
+/** Use real gaps between paragraphs and actual remaining pixel height, not blank text lines. */
+@Composable
+internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float, maxHeight: Dp, modifier: Modifier = Modifier) {
+    val paragraphs = remember(value) { tvPreviewParagraphs(value).filter { it.isNotBlank() } }
+    val gap = with(LocalDensity.current) { if (style.fontSize.isSp) style.fontSize.toDp() * spacing.coerceIn(0f, 1.5f) else 0.dp }
+    SubcomposeLayout(modifier) { constraints ->
+        val width = constraints.maxWidth
+        val cap = minOf(constraints.maxHeight, maxHeight.roundToPx().coerceAtLeast(0))
+        val gapPx = gap.roundToPx()
+        val children = mutableListOf<Pair<androidx.compose.ui.layout.Placeable, Int>>()
+        var used = 0
+        for ((index, paragraph) in paragraphs.withIndex()) {
+            val top = used + if (index == 0) 0 else gapPx
+            val available = cap - top
+            if (available <= 0) break
+            val limit = Constraints(0, width, 0, available)
+            val natural = subcompose("full-$index") {
+                PlatformText(paragraph, style = style)
+            }.single().measure(Constraints(0, width, 0, Constraints.Infinity))
+            val fits = natural.height <= available
+            val nextFits = index == paragraphs.lastIndex || natural.height + gapPx + (if (style.lineHeight.isSp) style.lineHeight.toPx().toInt() else 24.dp.roundToPx()) <= available
+            val child = if (fits && nextFits) natural else {
+                subcompose("clipped-$index") {
+                    PlatformText(if (fits) "$paragraph…" else paragraph, style = style, overflow = TextOverflow.Ellipsis)
+                }.single().measure(limit)
+            }
+            children.add(child to top)
+            used = top + child.height
+            if (!fits || !nextFits) break
+        }
+        layout(width, used.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            children.forEach { (child, y) -> child.placeRelative(0, y) }
+        }
+    }
 }

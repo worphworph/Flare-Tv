@@ -8,6 +8,15 @@ import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -309,7 +318,7 @@ internal fun MediaViewerScreen(
 ) {
     val tv = LocalTvNavigation.current
     val initialVideo = medias.takeSuccess()?.getOrNull(initialIndex) is UiMedia.Video
-    val showPost = LocalGlobalAppearance.current.showPostInMediaViewer && !(tv && initialVideo)
+    val showPost = LocalGlobalAppearance.current.showPostInMediaViewer && !tv
     val view = LocalView.current
     LaunchedEffect(view) {
         // The background fades with the swipe; the window dim would linger until dismissal.
@@ -394,10 +403,11 @@ internal fun MediaViewerScreen(
         }
     }
     var tvFullscreenApplied by remember { mutableStateOf(false) }
-    LaunchedEffect(tv, initialVideo) {
-        if (tv && initialVideo && !tvFullscreenApplied) {
+    LaunchedEffect(tv, medias) {
+        if (tv && medias.takeSuccess() != null && !tvFullscreenApplied) {
             tvFullscreenApplied = true
             state.setLandscapeViewing(true)
+            if (!initialVideo) state.setShowUi(false)
         }
     }
     MediaLandscapeEffect(
@@ -408,6 +418,25 @@ internal fun MediaViewerScreen(
     LaunchedEffect(pagerState.currentPage) {
         state.setCurrentPage(pagerState.currentPage)
         isFastPlayback = false
+    }
+    val galleryFocus = remember { FocusRequester() }
+    val toolbarFocus = remember { FocusRequester() }
+    var galleryFocused by remember { mutableStateOf(false) }
+    var showToolbarFocus by remember { mutableStateOf(false) }
+    var tvInitialGalleryFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(tv, medias) {
+        if (tv && medias.takeSuccess() != null && !tvInitialGalleryFocus) {
+            tvInitialGalleryFocus = true
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { galleryFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(showToolbarFocus, state.showUi) {
+        if (tv && showToolbarFocus && state.showUi) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { toolbarFocus.requestFocus() }
+            showToolbarFocus = false
+        }
     }
     MediaViewerPlaybackTheme {
         val motionScheme = MaterialTheme.motionScheme
@@ -432,7 +461,27 @@ internal fun MediaViewerScreen(
             ) { postPeekHeight ->
                 Row {
                     Box(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).then(if (tv) Modifier.focusRequester(galleryFocus)
+                            .onFocusChanged { galleryFocused = it.isFocused }
+                            .onPreviewKeyEvent { event ->
+                                if (!galleryFocused) false else when (event.key) {
+                                    Key.DirectionLeft, Key.DirectionRight -> {
+                                        if (pagerState.pageCount <= 1) false else {
+                                            if (event.type == KeyEventType.KeyDown) {
+                                                val delta = if (event.key == Key.DirectionRight) 1 else -1
+                                                val target = (pagerState.currentPage + delta).coerceIn(0, pagerState.pageCount - 1)
+                                                scope.launch { pagerState.animateScrollToPage(target) }
+                                            }
+                                            true
+                                        }
+                                    }
+                                    Key.DirectionUp -> {
+                                        if (event.type == KeyEventType.KeyDown) { state.setShowUi(true); showToolbarFocus = true }
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            }.focusable() else Modifier),
                     ) {
                         Swiper(
                             state = swiperState,
@@ -621,10 +670,17 @@ internal fun MediaViewerScreen(
                                 modifier =
                                     Modifier
                                         .systemBarsPadding()
-                                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                                        .then(if (tv) Modifier.onPreviewKeyEvent { event ->
+                                            if (event.key == Key.DirectionDown) {
+                                                if (event.type == KeyEventType.KeyDown) galleryFocus.requestFocus()
+                                                true
+                                            } else false
+                                        } else Modifier),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 FilledTonalIconButton(
+                                    modifier = if (tv) Modifier.focusRequester(toolbarFocus) else Modifier,
                                     onClick = {
                                         onDismiss.invoke()
                                     },

@@ -14,4 +14,9 @@
     <string name="tv_following_search_scanning">Wyszukiwanie obserwowanych (%1$d wczytanych)</string>
     <string name="tv_following_retry">Ponów</string>
     <string name="tv_paragraph_spacing">Odstęp między akapitami</string>
+    <string name="tv_scroll_speed">Prędkość przewijania</string>
+    <string name="tv_media_scale">Wielkość podglądu multimediów</string>
+    <string name="tv_corner_radius">Promień narożników</string>
+    <string name="tv_duplicate_tab">Utwórz dodatkową kartę</string>
+    <string name="tv_refresh_timeline">Odśwież oś czasu</string>
 </resources>

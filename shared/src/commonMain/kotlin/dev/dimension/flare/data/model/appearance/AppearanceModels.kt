@@ -41,6 +41,9 @@ public data class GlobalAppearance(
     val showPostInMediaViewer: Boolean = AppearanceKeys.ShowPostInMediaViewer.default,
     val postLineSpacing: PostLineSpacing = AppearanceKeys.PostLineSpacing.default,
     val postParagraphSpacing: Float = AppearanceKeys.PostParagraphSpacing.default,
+    val tvScrollSpeed: Float = AppearanceKeys.TvScrollSpeed.default,
+    val tvMediaScale: Float = AppearanceKeys.TvMediaScale.default,
+    val tvCornerRadius: Float = AppearanceKeys.TvCornerRadius.default,
 ) {
     public companion object {
         public val Default: GlobalAppearance = GlobalAppearance()
@@ -103,6 +106,9 @@ public fun AppearancePatch.toGlobalAppearance(): GlobalAppearance =
         showPostInMediaViewer = get(AppearanceKeys.ShowPostInMediaViewer),
         postLineSpacing = get(AppearanceKeys.PostLineSpacing),
         postParagraphSpacing = get(AppearanceKeys.PostParagraphSpacing),
+        tvScrollSpeed = get(AppearanceKeys.TvScrollSpeed),
+        tvMediaScale = get(AppearanceKeys.TvMediaScale),
+        tvCornerRadius = get(AppearanceKeys.TvCornerRadius),
     )
 
 public fun AppearancePatch.toTimelineAppearance(): TimelineAppearance = toTimelineAppearance(override = null)

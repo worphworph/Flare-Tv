@@ -49,6 +49,7 @@ import compose.icons.fontawesomeicons.solid.CirclePlay
 import dev.dimension.flare.data.model.VideoAutoplay
 import dev.dimension.flare.ui.component.AvatarComponent
 import dev.dimension.flare.ui.component.FAIcon
+import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.LocalPostLineSpacing
 import dev.dimension.flare.ui.component.LocalTvPostParagraphSpacing
@@ -152,7 +153,7 @@ internal fun TvTimelineCard(
     } else Modifier
     val postLabel = composeString(ComposeUiString.status_open_post)
     val playLabel = composeString(ComposeUiString.media_play_video)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(LocalGlobalAppearance.current.tvCornerRadius.coerceIn(0f,24f).dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -188,14 +189,14 @@ internal fun TvTimelineCard(
             item.presentation.message?.user?.let { user ->
                 PlatformText("↻ " + user.name.innerText, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PlatformText(tvPreviewAnnotatedText(body, textStyle.fontSize, LocalTvPostParagraphSpacing.current), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+            TvParagraphPreview(body, textStyle, LocalTvPostParagraphSpacing.current, if (single) 300.dp else 220.dp)
             if (video != null) {
                 PlatformText("OK: " + playLabel + " · " + postLabel + " (OK…)", color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (media != null) {
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val ratio = TvLanePolicy.previewAspectRatio(media.carouselAspectRatio)
-                    val mediaWidth = minOf(maxWidth, (if (single) 260.dp else 200.dp) * ratio)
+                    val mediaWidth = minOf(maxWidth, (if (single) 260.dp else 200.dp) * ratio * LocalGlobalAppearance.current.tvMediaScale.coerceIn(0.5f, 1.3f))
                     Box(
                         Modifier.width(mediaWidth).aspectRatio(ratio)
                             .clip(RoundedCornerShape(8.dp)).background(Color.Black),

@@ -149,6 +149,7 @@ internal class TvGridNavigation(
     private val scope: CoroutineScope,
     private val railFocus: FocusRequester? = null,
 ) {
+    var speed: Float = 1f
     private val requesters = mutableMapOf<Any, FocusRequester>()
     private var moving: Job? = null
     private var pending: Key? = null
@@ -249,7 +250,7 @@ internal class TvGridNavigation(
             while (heldKey != null && (lastRepeat?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE) < 1000) {
                 val now = withFrameNanos { it }
                 if (previousFrame == 0L) { previousFrame = now; continue }
-                val step = TvLanePolicy.pixelsPerFrame(viewport, now - previousFrame) * if (down) 1f else -1f
+                val step = TvLanePolicy.pixelsPerFrame(viewport, now - previousFrame) * speed * if (down) 1f else -1f
                 previousFrame = now
                 val consumed = scrollBy(step)
                 if (abs(consumed) < 0.1f) {
@@ -298,7 +299,7 @@ internal class TvGridNavigation(
         if (abs(distance) < 1f) return
         val layout = state.layoutInfo
         val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-        state.animateScrollBy(distance, tween(TvLanePolicy.animationMillis(distance, viewport), easing = FastOutSlowInEasing))
+        state.animateScrollBy(distance, tween((TvLanePolicy.animationMillis(distance, viewport) / speed).toInt().coerceAtLeast(45), easing = FastOutSlowInEasing))
     }
 
     fun move(itemKey: Any, key: Key): Boolean {

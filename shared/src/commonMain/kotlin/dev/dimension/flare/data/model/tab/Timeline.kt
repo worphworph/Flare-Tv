@@ -141,6 +141,9 @@ public class UiSourceTimelineTabItem internal constructor(
 ) : UiTimelineTabItem {
     public companion object {}
 
+    public fun duplicateForTv(newId: String): UiSourceTimelineTabItem =
+        UiSourceTimelineTabItem(newId, source, presentation, title, icon, appearancePatch, enabled)
+
     override val filterConfig: TimelineFilterConfig
         get() = presentation?.filterConfig ?: TimelineFilterConfig()
 

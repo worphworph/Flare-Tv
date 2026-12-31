@@ -26,6 +26,23 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.dimension.flare.ui.component.LocalTvNavigation
+import dev.dimension.flare.data.model.tab.UiSourceTimelineTabItem
+import java.util.UUID
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -98,20 +115,22 @@ internal fun TabAddBottomSheet(
     onAddTab: (UiTimelineTabItem) -> Unit,
     onDeleteTab: (String) -> Unit,
     toAddRssSource: () -> Unit,
+    onDuplicate: ((UiTimelineTabItem) -> Unit)? = null,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-    ) {
+    val tv = LocalTvNavigation.current
+    val firstFocus = remember { FocusRequester() }
+    val content: @Composable () -> Unit = {
         @Composable
         fun TabItem(
             tabItem: UiTimelineTabItem,
             modifier: Modifier = Modifier,
         ) {
+            Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ListTabItem(
                 data = tabItem,
                 isAdded = tabs.any { tab -> tabItem.id == tab.id },
                 modifier =
-                    modifier.clickable {
+                    Modifier.weight(1f).clickable {
                         if (tabs.any { tab -> tabItem.id == tab.id }) {
                             onDeleteTab(tabItem.id)
                         } else {
@@ -119,6 +138,12 @@ internal fun TabAddBottomSheet(
                         }
                     },
             )
+            if (tv && onDuplicate != null && tabItem is UiSourceTimelineTabItem) {
+                TextButton(onClick = { onDuplicate.invoke(tabItem.duplicateForTv(UUID.randomUUID().toString())) }) {
+                    Text(stringResource(R.string.tv_duplicate_tab))
+                }
+            }
+            }
         }
         Column(
             modifier = Modifier.fillMaxHeight(),
@@ -151,7 +176,7 @@ internal fun TabAddBottomSheet(
                     text = {
                         Text(text = stringResource(id = R.string.rss_title))
                     },
-                    modifier = Modifier.clip(CircleShape),
+                    modifier = Modifier.clip(CircleShape).then(if (tv) Modifier.focusRequester(firstFocus) else Modifier),
                 )
                 guestGroups.forEachIndexed { index, group ->
                     val pageIndex = index + 1
@@ -213,9 +238,10 @@ internal fun TabAddBottomSheet(
                     )
                 }
             }
+            LaunchedEffect(tv) { if (tv) { androidx.compose.runtime.withFrameNanos { }; firstFocus.requestFocus() } }
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.Top,
             ) { page ->
                 when {
@@ -347,6 +373,11 @@ internal fun TabAddBottomSheet(
             }
         }
     }
+    if (tv) {
+        Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(modifier = Modifier.fillMaxWidth(.84f).fillMaxHeight(.88f), shape = RoundedCornerShape(16.dp)) { content() }
+        }
+    } else ModalBottomSheet(onDismissRequest = onDismissRequest) { content() }
 }
 
 @Composable
@@ -391,7 +422,10 @@ internal fun LazyItemScope.TabCustomItem(
     canSwipeToDelete: Boolean,
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.shapes(),
+    onTvMove: ((Int) -> Unit)? = null,
 ) {
+    val tv = LocalTvNavigation.current
+    var moving by remember(item.id) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val swipeState =
         rememberSwipeToDismissBoxState()
@@ -447,8 +481,8 @@ internal fun LazyItemScope.TabCustomItem(
             ) {
                 SegmentedListItem(
                     elevation = ListItemDefaults.elevation(elevation),
-                    selected = isDragging || isSwiping || isEditing,
-                    onClick = {},
+                    selected = isDragging || isSwiping || isEditing || moving,
+                    onClick = { if (tv) editTab(item) },
                     shapes = shapes,
                     content = {
                         UiText(item.title)
@@ -472,7 +506,12 @@ internal fun LazyItemScope.TabCustomItem(
                             }
                             IconButton(
                                 modifier =
-                                    Modifier.draggableHandle(
+                                    if (tv) Modifier.onFocusChanged { if (!it.isFocused) moving = false }.onPreviewKeyEvent { event ->
+                                        if (moving && event.type == KeyEventType.KeyDown && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+                                            onTvMove?.invoke(if (event.key == Key.DirectionUp) -1 else 1)
+                                            true
+                                        } else false
+                                    } else Modifier.draggableHandle(
                                         onDragStarted = {
                                             haptics.performHapticFeedback(
                                                 HapticFeedbackType.Confirm,
@@ -484,7 +523,7 @@ internal fun LazyItemScope.TabCustomItem(
                                             )
                                         },
                                     ),
-                                onClick = {},
+                                onClick = { if (tv) moving = !moving },
                             ) {
                                 FAIcon(
                                     FontAwesomeIcons.Solid.Bars,

@@ -156,6 +156,18 @@ public class SettingsRepository internal constructor(
         }
     }
 
+    public fun saveTvAppearance(key: AppearanceKey<Float>, value: Float) {
+        persistenceScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                postLineSpacingWriteMutex.withLock { updateAppearance(key, value) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                error.printStackTrace()
+            }
+        }
+    }
+
     public suspend fun clearAppearance(key: AppearanceKey<*>) {
         updateAppearance { clear(key) }
     }

@@ -1,5 +1,6 @@
 package dev.dimension.flare.ui.screen.profile
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -306,6 +307,8 @@ internal fun ProfileScreen(
     val tv = LocalTvNavigation.current
     var showTvInfo by remember(accountType, userKey) { mutableStateOf(false) }
     val infoFocus = remember { FocusRequester() }
+    val tvTabFocus = remember { FocusRequester() }
+    var tvContentFocused by remember { mutableStateOf(false) }
     var tvInfoOpened by remember(accountType, userKey) { mutableStateOf(false) }
     LaunchedEffect(showTvInfo) {
         if (showTvInfo) {
@@ -344,6 +347,9 @@ internal fun ProfileScreen(
                 is UiState.Success -> tabs.data.size > 1
                 is UiState.Error -> false
             }
+    BackHandler(enabled = tv && tvContentFocused && !showTvInfo && showsTabRow) {
+        if (!tvTabFocus.requestFocus()) onBack()
+    }
     val headerBottomSpacing = if (cardProfileHeader && showsTabRow) ProfileCardHeaderBottomSpacing else 0.dp
     val headerBackground = profileHeaderBackground(plainTabs)
     val tabSpacing = if (plainTabs) 0.dp else 8.dp
@@ -515,9 +521,11 @@ internal fun ProfileScreen(
                                 tabHeight = profileTabHeight,
                                 headerBackground = headerBackground,
                                 onTabSelected = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                                selectedFocus = if (tv) tvTabFocus else null,
                             )
                             HorizontalPager(
                                 state = pagerState,
+                                modifier = if (tv) Modifier.onFocusChanged { tvContentFocused = it.hasFocus } else Modifier,
                                 key = { index ->
                                     tabs.getOrNull(index)?.id ?: "profile_tab_$index"
                                 },
@@ -810,6 +818,7 @@ internal fun ProfileTabRow(
     tabHeight: Dp,
     headerBackground: Color,
     onTabSelected: (Int) -> Unit,
+    selectedFocus: FocusRequester? = null,
 ) {
     if (titles.size <= 1) return
     val selectedIndex = minOf(currentPage, titles.lastIndex)
@@ -829,9 +838,10 @@ internal fun ProfileTabRow(
     ) {
         val tabColors = MaterialTheme.colorScheme
         titles.forEachIndexed { index, title ->
+            val focusModifier = if (index == selectedIndex && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier
             if (plainProfile) {
                 Tab(
-                    modifier = Modifier.heightIn(min = tabHeight),
+                    modifier = focusModifier.heightIn(min = tabHeight),
                     selected = selectedIndex == index,
                     selectedContentColor = tabColors.primary,
                     unselectedContentColor = tabColors.onSurfaceVariant,
@@ -841,7 +851,7 @@ internal fun ProfileTabRow(
                         .Text(text = title, modifier = Modifier.padding(8.dp))
                 }
             } else {
-                PillTab(title = title, selected = selectedIndex == index, onClick = { onTabSelected(index) })
+                PillTab(title = title, selected = selectedIndex == index, onClick = { onTabSelected(index) }, modifier = focusModifier)
             }
         }
     }

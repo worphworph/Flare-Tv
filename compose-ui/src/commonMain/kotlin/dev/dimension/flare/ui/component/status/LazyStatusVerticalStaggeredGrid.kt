@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import dev.dimension.flare.data.model.TimelineDisplayMode
 import dev.dimension.flare.ui.common.plus
+import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalTvRailFocus
@@ -154,6 +155,8 @@ public fun LazyStatusVerticalStaggeredGrid(
     val readingTargets = remember { TvReadingTargets(readingFocus) }
     val readingScroll = remember(state, playbackScope) { TvReadingScroll(state, playbackScope) }
     DisposableEffect(readingScroll) { onDispose { readingScroll.cancel() } }
+    val scrollSpeed = LocalGlobalAppearance.current.tvScrollSpeed.coerceIn(0.5f, 2f)
+    androidx.compose.runtime.SideEffect { tvNavigation.speed = scrollSpeed; readingScroll.speed = scrollSpeed }
     var readingFocused by remember { mutableStateOf(false) }
     LaunchedEffect(tv, tvReadingScroll) {
         if (tv && tvReadingScroll) runCatching { readingFocus.requestFocus() }

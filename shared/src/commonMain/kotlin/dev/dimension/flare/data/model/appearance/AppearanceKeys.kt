@@ -44,6 +44,12 @@ public object AppearanceKeys {
 
     public object PostParagraphSpacing : Global<Float>("app.post_paragraph_spacing", 0.3f, Float.serializer())
 
+    public object TvScrollSpeed : Global<Float>("app.tv_scroll_speed", 1f, Float.serializer())
+
+    public object TvMediaScale : Global<Float>("app.tv_media_scale", 1f, Float.serializer())
+
+    public object TvCornerRadius : Global<Float>("app.tv_corner_radius", 12f, Float.serializer())
+
     public object BottomBarStyle : Global<AppearanceBottomBarStyle>(
         "app.bottom_bar_style",
         AppearanceBottomBarStyle.Classic,
@@ -149,6 +155,9 @@ public object AppearanceKeys {
             LineHeightDiff,
             PostLineSpacing,
             PostParagraphSpacing,
+            TvScrollSpeed,
+            TvMediaScale,
+            TvCornerRadius,
             BottomBarStyle,
             BottomBarBehavior,
             InAppBrowser,

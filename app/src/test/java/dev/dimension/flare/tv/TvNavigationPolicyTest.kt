@@ -146,4 +146,21 @@ class TvNavigationPolicyTest {
         assertTrue(TvLanePolicy.showCompactMedia(true, false, true, true))
         assertTrue(TvLanePolicy.showCompactMedia(true, false, false, false))
     }
+
+    @Test fun explicitRailSwitchClearsNestedFollowingRoute() {
+        data class Destination(val value: String) : androidx.navigation3.runtime.NavKey
+        val home = Destination("home")
+        val following = Destination("following")
+        val bookmarks = Destination("bookmarks")
+        val stack = dev.dimension.flare.ui.component.TopLevelBackStack(home)
+        stack.add(following)
+        stack.selectRail(home)
+        assertEquals(home, stack.currentKey)
+        assertFalse(stack.canRemoveLast())
+        stack.selectRail(following)
+        stack.selectRail(bookmarks)
+        stack.removeLast()
+        assertEquals(home, stack.currentKey)
+        assertFalse(stack.isInBackStack(following))
+    }
 }

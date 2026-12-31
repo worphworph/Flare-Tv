@@ -136,6 +136,7 @@ internal fun HomeScreen(afterInit: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val tv = LocalTvNavigation.current
     val tvRailFocus = remember { FocusRequester() }
+    var tvChoicesFromRail by remember { mutableStateOf(false) }
     var tvChoices by remember { mutableStateOf<List<TvAccountAction>?>(null) }
     val state by producePresenter { presenter(uriHandler = uriHandler) }
     // The presenter is retained by a ViewModel, so keep its UI-owned handler current.
@@ -205,10 +206,11 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                 val user = account.user.takeSuccess()
                 if (route != null && user != null) TvAccountAction(user.handle.display, route) else null
             }
-            val chooseTvAccount: (List<TvAccountAction>) -> Unit = { choices ->
+            val chooseTvAccount: (List<TvAccountAction>, Boolean) -> Unit = { choices, fromRail ->
+                tvChoicesFromRail = fromRail
                 when (choices.size) {
                     0 -> state.openDrawer()
-                    1 -> state.navigate(choices.single().route)
+                    1 -> if (fromRail) state.navigateTvRail(choices.single().route) else state.navigate(choices.single().route)
                     else -> tvChoices = choices
                 }
             }
@@ -269,7 +271,7 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                             if (layoutType == NavigationSuiteType.NavigationRail) {
                                 IconButton(
                                     onClick = {
-                                        if (tv && profileChoices.isNotEmpty()) chooseTvAccount(profileChoices)
+                                        if (tv && profileChoices.isNotEmpty()) chooseTvAccount(profileChoices, false)
                                         else state.openDrawer()
                                     },
                                     modifier =
@@ -362,23 +364,23 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                             if (tv && state.wideNavigationRailState.currentValue == WideNavigationRailValue.Collapsed) {
                                 tvRailItem(currentBackStackKey is Route.Home, R.string.home_tab_home_title, FontAwesomeIcons.Solid.House, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Home }) {
                                     if (currentBackStackKey is Route.Home) state.scrollToTopRegistry.scrollToTop()
-                                    else state.navigate(Route.Home)
+                                    else state.navigateTvRail(Route.Home)
                                 }
                                 tvRailItem(followingChoices.any { it.route == currentBackStackKey }, R.string.following_title, FontAwesomeIcons.Solid.Users, followingChoices.isNotEmpty(), focus = tvRailFocus.takeIf { followingChoices.any { choice -> choice.route == currentBackStackKey } }) {
-                                    chooseTvAccount(followingChoices)
+                                    chooseTvAccount(followingChoices, true)
                                 }
                                 if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Discover)) {
                                     tvRailItem(currentBackStackKey is Route.Discover, R.string.home_tab_discover_title, FontAwesomeIcons.Solid.MagnifyingGlass, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Discover }) {
-                                        state.navigate(Route.Discover)
+                                        state.navigateTvRail(Route.Discover)
                                     }
                                 }
                                 if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Notifications)) {
                                     tvRailItem(currentBackStackKey is Route.Notification, R.string.tv_alerts, FontAwesomeIcons.Solid.Bell, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Notification }) {
-                                        state.navigate(Route.Notification)
+                                        state.navigateTvRail(Route.Notification)
                                     }
                                 }
                                 tvRailItem(bookmarkChoices.any { it.route == currentBackStackKey }, R.string.home_tab_bookmarks_title, FontAwesomeIcons.Solid.Bookmark, bookmarkChoices.isNotEmpty(), focus = tvRailFocus.takeIf { bookmarkChoices.any { choice -> choice.route == currentBackStackKey } }) {
-                                    chooseTvAccount(bookmarkChoices)
+                                    chooseTvAccount(bookmarkChoices, true)
                                 }
                                 tvRailItem(false, R.string.tv_more, FontAwesomeIcons.Solid.EllipsisVertical) { state.openDrawer() }
                             } else if (!tv) {
@@ -672,7 +674,7 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                                     choices.forEachIndexed { index, choice ->
                                         TextButton(
                                             modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
-                                            onClick = { tvChoices = null; state.navigate(choice.route) },
+                                            onClick = { tvChoices = null; if (tvChoicesFromRail) state.navigateTvRail(choice.route) else state.navigate(choice.route) },
                                         ) { Text(choice.label) }
                                     }
                                 }
@@ -921,6 +923,11 @@ private fun presenter(uriHandler: UriHandler) =
                 )
             }
 
+            fun navigateTvRail(route: Route) {
+                topLevelBackStack.takeSuccess()?.selectRail(route)
+                scope.launch { wideNavigationRailState.collapse() }
+            }
+
             fun goBack() {
                 topLevelBackStack.takeSuccess()?.removeLast()
             }
@@ -959,6 +966,10 @@ private fun userPresenter(accountType: AccountType) =
 
 private class ScrollToTopRegistry {
     private val callbacks = mutableSetOf<() -> Unit>()
+    private val refreshCallbacks = mutableSetOf<() -> Unit>()
+    fun registerRefresh(callback: () -> Unit) { refreshCallbacks.add(callback) }
+    fun unregisterRefresh(callback: () -> Unit) { refreshCallbacks.remove(callback) }
+    fun refresh() { refreshCallbacks.toList().forEach { it() } }
 
     fun registerCallback(callback: () -> Unit) {
         callbacks.add(callback)
@@ -977,6 +988,12 @@ private val LocalScrollToTopRegistry =
     androidx.compose.runtime.staticCompositionLocalOf<ScrollToTopRegistry?> {
         null
     }
+
+@Composable
+internal fun rememberHomeRefresh(): () -> Unit {
+    val registry = LocalScrollToTopRegistry.current
+    return remember(registry) { { registry?.refresh(); Unit } }
+}
 
 @Composable
 internal fun RegisterTabCallback(
@@ -1012,8 +1029,11 @@ internal fun RegisterTabCallback(
                 }
             }
         DisposableEffect(tabState, callback, lazyListState) {
+            val refreshCallback = { onRefreshState.invoke() }
+            tabState.registerRefresh(refreshCallback)
             tabState.registerCallback(callback)
             onDispose {
+                tabState.unregisterRefresh(refreshCallback)
                 tabState.unregisterCallback(callback)
             }
         }

@@ -215,6 +215,7 @@ internal fun GroupConfigScreen(
             itemsIndexed(state.tabs, key = { _, item -> item.id }) { index, item ->
                 TabCustomItem(
                     item = item,
+                    onTvMove = { delta -> state.tabs.getOrNull(index + delta)?.let { state.moveTab(item.id, it.id) } },
                     shapes = ListItemDefaults.segmentedShapes2(index, state.tabs.size),
                     deleteTab = { state.deleteTab(item) },
                     editTab = {

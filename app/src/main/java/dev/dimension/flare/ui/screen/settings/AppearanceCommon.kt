@@ -84,6 +84,7 @@ internal interface AppearanceSettingsUpdater : AppearanceState {
 
     fun updatePostLineSpacing(value: PostLineSpacing)
     fun updatePostParagraphSpacing(value: Float)
+    fun updateTvAppearance(key: AppearanceKey<Float>, value: Float)
 }
 
 @Composable
@@ -123,5 +124,6 @@ internal fun appearancePresenter(): AppearanceSettingsUpdater =
 
             override fun updatePostLineSpacing(value: PostLineSpacing) = settingsRepository.savePostLineSpacing(value)
             override fun updatePostParagraphSpacing(value: Float) = settingsRepository.savePostParagraphSpacing(value)
+            override fun updateTvAppearance(key: AppearanceKey<Float>, value: Float) = settingsRepository.saveTvAppearance(key, value)
         }
     }

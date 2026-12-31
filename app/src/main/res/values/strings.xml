@@ -1195,4 +1195,9 @@
     <string name="tv_following_search_scanning">Searching followed accounts (%1$d loaded)</string>
     <string name="tv_following_retry">Retry</string>
     <string name="tv_paragraph_spacing">Paragraph spacing</string>
+    <string name="tv_scroll_speed">Scroll speed</string>
+    <string name="tv_media_scale">Media preview size</string>
+    <string name="tv_corner_radius">Corner radius</string>
+    <string name="tv_duplicate_tab">Create another card</string>
+    <string name="tv_refresh_timeline">Refresh timeline</string>
 </resources>

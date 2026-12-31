@@ -22,10 +22,11 @@ internal fun PillTab(
     title: UiText,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val contentColor = LocalContentColor.current
     Tab(
-        modifier = Modifier.clip(CircleShape),
+        modifier = modifier.clip(CircleShape),
         selected = selected,
         onClick = onClick,
         selectedContentColor = contentColor,

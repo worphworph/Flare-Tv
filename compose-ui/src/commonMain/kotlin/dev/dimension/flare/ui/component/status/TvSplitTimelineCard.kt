@@ -26,6 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.heightIn
+import dev.dimension.flare.ui.component.DateTimeText
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -77,6 +84,7 @@ public fun tvPostZoneAfterHorizontal(zone: TvPostZone, right: Boolean, hasMedia:
 internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester: FocusRequester, modifier: Modifier = Modifier) {
     val appearance = LocalTimelineAppearance.current
     val fontSizeDelta = LocalGlobalAppearance.current.fontSizeDiff
+    val mediaScale = LocalGlobalAppearance.current.tvMediaScale.coerceIn(0.5f,1.3f)
     val baseTextStyle = PlatformTheme.typography.postBody
     val textStyle = baseTextStyle.copy(lineHeight = baseTextStyle.postLineHeight(LocalPostLineSpacing.current))
     val post = item.displayPost
@@ -114,7 +122,10 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     val openMedia = { post.openMedia(mediaIndex, uri::openUri) }
     val openPostLabel = composeString(ComposeUiString.status_open_post)
     val mediaLabel = composeString(if (video != null) ComposeUiString.media_play_video else ComposeUiString.show_media)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(LocalGlobalAppearance.current.tvCornerRadius.coerceIn(0f,24f).dp)
+    val fraction = media?.let { TvLanePolicy.mediaColumnFraction(it.carouselAspectRatio, fontSizeDelta) } ?: 0f
+    val viewportHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val textCap = (viewportHeight * 0.70f).coerceAtLeast(120.dp)
     val highlight = PlatformTheme.colorScheme.primary
     val selectedColor = if (focused && zone == TvPostZone.Whole) highlight else PlatformTheme.colorScheme.outline.copy(alpha = .30f)
     Box(modifier = modifier.fillMaxWidth().focusRequester(requester)
@@ -146,35 +157,36 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
         }
         .semantics { stateDescription = when (zone) { TvPostZone.Whole -> openPostLabel; TvPostZone.Text -> openPostLabel; TvPostZone.Media -> mediaLabel } }
         .clip(shape).background(PlatformTheme.colorScheme.card)
+        .drawBehind {
+            if (focused && zone != TvPostZone.Whole) {
+                val split = size.width * (1f - fraction)
+                val tint = highlight.copy(alpha = 0.16f)
+                if (zone == TvPostZone.Text) drawRect(tint, size = Size(split, size.height))
+                else drawRect(tint, topLeft = Offset(split, 0f), size = Size(size.width - split, size.height))
+            }
+        }
         .border(if (focused && zone == TvPostZone.Whole) 2.dp else 1.dp, selectedColor, shape)
         .combinedClickable(onClickLabel = if (zone == TvPostZone.Media && media != null) mediaLabel else openPostLabel,
             onClick = { if (zone == TvPostZone.Media && media != null) openMedia() else openPost() })
-        .padding(10.dp),
+        .padding(8.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                post.user?.avatar?.let { AvatarComponent(data = it, contentDescription = null, size = 28.dp) }
-                Column(Modifier.weight(1f)) {
-                    PlatformText(post.user?.name?.innerText.orEmpty().ifBlank { post.user?.handle?.display.orEmpty() }, style = PlatformTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    PlatformText(post.user?.handle?.display.orEmpty(), color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (post.createdAt.isKnown) PlatformText(post.createdAt.relative, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1)
-            }
-            item.presentation.message?.user?.let { user -> PlatformText("↻ " + user.name.innerText, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                val fraction = media?.let { TvLanePolicy.mediaColumnFraction(it.carouselAspectRatio, fontSizeDelta) } ?: 0f
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 val textShape = RoundedCornerShape(8.dp)
-                Column(Modifier.weight(1f - fraction)
-                    .border(if (focused && zone == TvPostZone.Text) 2.dp else 0.dp, if (focused && zone == TvPostZone.Text) highlight else Color.Transparent, textShape)
-                    .padding(6.dp)) {
-                    PlatformText(tvPreviewAnnotatedText(body, textStyle.fontSize, LocalTvPostParagraphSpacing.current), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f - fraction).padding(4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        post.user?.avatar?.let { AvatarComponent(data = it, contentDescription = null, size = 26.dp) }
+                        PlatformText(post.user?.name?.innerText.orEmpty().ifBlank { post.user?.handle?.display.orEmpty() }, modifier = Modifier.weight(1f), style = PlatformTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        DateTimeText(post.createdAt, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1)
+                    }
+                    val subtitle = listOfNotNull(post.user?.handle?.display?.takeIf { it.isNotBlank() }, item.presentation.message?.user?.name?.innerText?.let { "↻ $it" }).joinToString(" · ")
+                    if (subtitle.isNotBlank()) PlatformText(subtitle, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TvParagraphPreview(body, textStyle, LocalTvPostParagraphSpacing.current, textCap, Modifier.fillMaxWidth())
                 }
                 if (media != null) {
-                    BoxWithConstraints(Modifier.weight(fraction)
-                        .border(if (focused && zone == TvPostZone.Media) 2.dp else 0.dp, if (focused && zone == TvPostZone.Media) highlight else Color.Transparent, textShape)
-                        .padding(4.dp), contentAlignment = Alignment.Center) {
+                    BoxWithConstraints(Modifier.weight(fraction).padding(2.dp), contentAlignment = Alignment.TopCenter) {
                         val ratio = TvLanePolicy.previewAspectRatio(media.carouselAspectRatio)
-                        val mediaWidth = minOf(maxWidth, (if (single) 235.dp else 175.dp) * ratio)
+                        val mediaWidth = minOf(maxWidth, (if (single) 225.dp else 170.dp) * mediaScale * ratio)
                         Box(Modifier.width(mediaWidth).aspectRatio(ratio).clip(textShape).background(Color.Black)) {
                             val preview = media.preview
                             NetworkImage(preview, media.description, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -196,6 +208,9 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
                         }
                     }
                 }
+            }
+            if (post.hasVisiblePostActions(appearance, isDetail = false)) {
+                StatusActions(post.actions, modifier = Modifier.fillMaxWidth())
             }
         }
     }

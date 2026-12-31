@@ -215,6 +215,7 @@ internal fun TabSettingScreen(
             itemsIndexed(state.currentTabs, key = { _, item -> item.id }) { index, item ->
                 TabCustomItem(
                     item = item,
+                    onTvMove = { delta -> state.currentTabs.getOrNull(index + delta)?.let { state.moveTab(item.id, it.id) } },
                     shapes = ListItemDefaults.segmentedShapes2(index, state.currentTabs.size),
                     deleteTab = { state.deleteTab(it) },
                     editTab = {
@@ -246,6 +247,7 @@ internal fun TabSettingScreen(
                 state.deleteTab(key)
             },
             toAddRssSource = toAddRssSource,
+            onDuplicate = { tab -> state.addTab(tab); state.setAddTab(false); state.setEditTab(tab) },
         )
     }
 }

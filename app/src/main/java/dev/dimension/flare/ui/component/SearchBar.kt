@@ -446,18 +446,20 @@ internal fun TvSearchEntry(
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(28.dp)
-    Row(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
-            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
-            .focusRequester(focus).onFocusChanged { focused = it.isFocused }
-            .testTag("tv-search-entry").clickable(enabled = enabled, onClick = onOpen)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        FAIcon(FontAwesomeIcons.Solid.MagnifyingGlass, null)
-        Text(query.ifBlank { placeholder ?: stringResource(R.string.discover_search_placeholder) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.weight(1f)
+                .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+                .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+                .focusRequester(focus).onFocusChanged { focused = it.isFocused }
+                .testTag("tv-search-entry").clickable(enabled = enabled, onClick = onOpen)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FAIcon(FontAwesomeIcons.Solid.MagnifyingGlass, null)
+            Text(query.ifBlank { placeholder ?: stringResource(R.string.discover_search_placeholder) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         trailing?.invoke()
     }
 }

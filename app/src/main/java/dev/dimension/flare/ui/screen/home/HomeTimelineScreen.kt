@@ -94,6 +94,7 @@ import compose.icons.fontawesomeicons.solid.Bars
 import compose.icons.fontawesomeicons.solid.CaretDown
 import compose.icons.fontawesomeicons.solid.Check
 import compose.icons.fontawesomeicons.solid.Sliders
+import compose.icons.fontawesomeicons.solid.ArrowsRotate
 import compose.icons.fontawesomeicons.solid.TableList
 import dev.dimension.flare.R
 import dev.dimension.flare.common.onSuccess
@@ -159,6 +160,7 @@ internal fun HomeTimelineScreen(
     val scope = rememberCoroutineScope()
     val tv = LocalTvNavigation.current
     val feedFocus = remember { FocusRequester() }
+    val refreshHome = rememberHomeRefresh()
 
     if (LocalGlobalAppearance.current.deckMode && isBigScreen()) {
         LazyRow(
@@ -438,6 +440,11 @@ internal fun HomeTimelineScreen(
                         }
                     },
                     actions = {
+                        if (tv) {
+                            IconButton(onClick = refreshHome) {
+                                FAIcon(FontAwesomeIcons.Solid.ArrowsRotate, contentDescription = stringResource(R.string.tv_refresh_timeline))
+                            }
+                        }
                         if (!tv) {
                             IconButton(
                                 onClick = {

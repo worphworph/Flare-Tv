@@ -19,6 +19,7 @@ import kotlin.time.TimeSource
 
 /** One velocity-controlled animation for a held direction; key repeats do not restart tweens. */
 internal class TvReadingScroll(private val state: LazyStaggeredGridState, private val scope: CoroutineScope) {
+    var speed: Float = 1f
     private var held: Key? = null
     private var holding = false
     private var holdJob: Job? = null
@@ -55,7 +56,7 @@ internal class TvReadingScroll(private val state: LazyStaggeredGridState, privat
                         val now = withFrameNanos { it }
                         if (previous != 0L) {
                             val viewport = state.layoutInfo.viewportSize.height
-                            val consumed = scrollBy(TvLanePolicy.pixelsPerFrame(viewport, now - previous) * direction)
+                            val consumed = scrollBy(TvLanePolicy.pixelsPerFrame(viewport, now - previous) * speed * direction)
                             if (abs(consumed) < 0.1f) break
                         }
                         previous = now
@@ -75,7 +76,7 @@ internal class TvReadingScroll(private val state: LazyStaggeredGridState, privat
                         val next = pendingTap
                         pendingTap = 0
                         val height = state.layoutInfo.viewportSize.height.coerceAtLeast(1)
-                        state.animateScrollBy(height * 0.28f * next, tween(220, easing = LinearEasing))
+                        state.animateScrollBy(height * 0.28f * next, tween((220 / speed).toInt().coerceAtLeast(45), easing = LinearEasing))
                     }
                 }
             }

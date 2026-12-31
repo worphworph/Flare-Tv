@@ -116,13 +116,12 @@ internal fun Router(
         modifier = modifier,
         cornerShape = cornerShape,
         sceneStrategies =
-            remember(fullScreenDialogStrategy, listDetailStrategy) {
+            remember(fullScreenDialogStrategy, listDetailStrategy, tv, backStack.lastOrNull()) {
                 listOf(
                     fullScreenDialogStrategy,
                     DialogSceneStrategy(),
                     BottomSheetSceneStrategy(),
-                    listDetailStrategy,
-                )
+                ) + if (tv && backStack.lastOrNull() is Route.TabSettings) emptyList() else listOf(listDetailStrategy)
             },
         entries =
             rememberDecoratedNavEntries(

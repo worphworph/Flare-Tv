@@ -62,4 +62,21 @@ class TvColorSamplerTest {
         search.performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(1, opened) }
     }
+
+    @Test fun clearSearchIsReachableAsSeparateDpadTarget() {
+        var cleared = 0
+        var opened = 0
+        compose.setContent {
+            MaterialTheme {
+                TvSearchEntry("example", true, remember { FocusRequester() }, { opened++ }, trailing = {
+                    Button(onClick = { cleared++ }, modifier = Modifier.testTag("clear-search")) { Text("Clear") }
+                })
+            }
+        }
+        val search = compose.onNodeWithTag("tv-search-entry")
+        search.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        search.performKeyInput { pressKey(Key.DirectionRight) }
+        compose.onNodeWithTag("clear-search").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(1, cleared); assertEquals(0, opened) }
+    }
 }

@@ -54,6 +54,15 @@ internal class TopLevelBackStack<T : NavKey>(
         updateBackStack()
     }
 
+    // Explicit navigation from the TV rail switches destinations, not nested screens.
+    fun selectRail(key: T) {
+        topLevelStacks.clear()
+        topLevelStacks[startKey] = mutableStateListOf(startKey)
+        if (key != startKey) topLevelStacks[key] = mutableStateListOf(key)
+        topLevelKey = key
+        updateBackStack()
+    }
+
     fun add(key: T) {
         val last =
             topLevelStacks[topLevelKey]?.lastOrNull()
