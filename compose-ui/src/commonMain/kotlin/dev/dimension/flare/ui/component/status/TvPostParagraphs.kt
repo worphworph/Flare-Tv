@@ -75,7 +75,7 @@ internal fun normalizeTvRichParagraphs(text: UiRichText): UiRichText {
 
 /** Use real gaps between paragraphs and actual remaining pixel height, not blank text lines. */
 @Composable
-internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float, maxHeight: Dp, modifier: Modifier = Modifier) {
+internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float, maxHeight: Dp, modifier: Modifier = Modifier, preferredHeight: Dp? = null) {
     val paragraphs = remember(value) { tvPreviewParagraphs(value).filter { it.isNotBlank() } }
     val gap = with(LocalDensity.current) { if (style.fontSize.isSp) style.fontSize.toDp() * spacing.coerceIn(0f, 1.5f) else 0.dp }
     SubcomposeLayout(modifier) { constraints ->
@@ -84,6 +84,9 @@ internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float,
         val gapPx = gap.roundToPx()
         val children = mutableListOf<Pair<androidx.compose.ui.layout.Placeable, Int>>()
         var used = 0
+        val linePx = (if (style.lineHeight.isSp) style.lineHeight.toPx().toInt() else 24.dp.roundToPx()).coerceAtLeast(1)
+        val preferred = preferredHeight?.roundToPx()?.coerceIn(0, cap)
+        val boundaryFloor = preferred?.let { (it - maxOf(linePx, (it * .12f).toInt())).coerceAtLeast(0) }
         for ((index, paragraph) in paragraphs.withIndex()) {
             val top = used + if (index == 0) 0 else gapPx
             val available = cap - top
@@ -93,15 +96,30 @@ internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float,
                 PlatformText(paragraph, style = style)
             }.single().measure(Constraints(0, width, 0, Constraints.Infinity))
             val fits = natural.height <= available
-            val nextFits = index == paragraphs.lastIndex || natural.height + gapPx + (if (style.lineHeight.isSp) style.lineHeight.toPx().toInt() else 24.dp.roundToPx()) <= available
-            val child = if (fits && nextFits) natural else {
+            // Avoid starting another long paragraph when the previous full paragraph
+            // already ends close to the media's lower edge.
+            if (!fits && index > 0 && boundaryFloor != null && used >= boundaryFloor) {
+                val lastTop = children.last().second
+                val previous = subcompose("end-${index - 1}") {
+                    PlatformText(paragraphs[index - 1] + "…", style = style, overflow = TextOverflow.Ellipsis)
+                }.single().measure(Constraints(0, width, 0, cap - lastTop))
+                children[children.lastIndex] = previous to lastTop
+                used = lastTop + previous.height
+                break
+            }
+            val naturalEnd = top + natural.height
+            val stopAtBoundary = index < paragraphs.lastIndex && (
+                (preferred != null && naturalEnd >= preferred) ||
+                    natural.height + gapPx + linePx > available
+                )
+            val child = if (fits && !stopAtBoundary) natural else {
                 subcompose("clipped-$index") {
                     PlatformText(if (fits) "$paragraph…" else paragraph, style = style, overflow = TextOverflow.Ellipsis)
                 }.single().measure(limit)
             }
             children.add(child to top)
             used = top + child.height
-            if (!fits || !nextFits) break
+            if (!fits || stopAtBoundary) break
         }
         layout(width, used.coerceIn(constraints.minHeight, constraints.maxHeight)) {
             children.forEach { (child, y) -> child.placeRelative(0, y) }

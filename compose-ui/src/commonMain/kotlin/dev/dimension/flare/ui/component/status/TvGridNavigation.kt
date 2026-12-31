@@ -129,6 +129,57 @@ public object TvLanePolicy {
         (180 + 120 * (abs(distance) / viewport.coerceAtLeast(1)).coerceIn(0f, 1f)).toInt()
 }
 
+/** One complete key cycle is a press. Remote auto-repeat is never a second press. */
+public class TvTopUpGesture {
+    public enum class Result { None, WaitForDoubleTap, Refresh, FocusSelectedTab }
+
+    private enum class Phase { Idle, Pressed, Waiting, SecondPressed }
+
+    private var phase = Phase.Idle
+
+    public val isPressed: Boolean get() = phase == Phase.Pressed || phase == Phase.SecondPressed
+    public val isWaiting: Boolean get() = phase == Phase.Waiting
+
+    public fun press() {
+        phase = when (phase) {
+            Phase.Idle -> Phase.Pressed
+            Phase.Waiting -> Phase.SecondPressed
+            else -> phase
+        }
+    }
+
+    public fun release(heldMillis: Long): Result =
+        when (phase) {
+            Phase.Pressed -> if (heldMillis >= LONG_PRESS_MILLIS) {
+                phase = Phase.Idle
+                Result.Refresh
+            } else {
+                phase = Phase.Waiting
+                Result.WaitForDoubleTap
+            }
+            Phase.SecondPressed -> {
+                phase = Phase.Idle
+                Result.FocusSelectedTab
+            }
+            else -> Result.None
+        }
+
+    public fun finishWaiting(): Result =
+        if (isWaiting) {
+            phase = Phase.Idle
+            Result.Refresh
+        } else Result.None
+
+    public fun cancel() {
+        phase = Phase.Idle
+    }
+
+    public companion object {
+        public const val DOUBLE_TAP_MILLIS: Long = 330L
+        public const val LONG_PRESS_MILLIS: Long = 500L
+    }
+}
+
 /** The manual lane controller handles revealing a partially visible card. Avoid
  * competing native auto-scroll when focus moves between unequal-height posts. */
 internal val TvTimelineBringIntoViewSpec = object : BringIntoViewSpec {
@@ -150,6 +201,71 @@ internal class TvGridNavigation(
     private val railFocus: FocusRequester? = null,
 ) {
     var speed: Float = 1f
+
+    var onTopRefresh: (() -> Unit)? = null
+    var onTopTabs: (() -> Unit)? = null
+    private val topGesture = TvTopUpGesture()
+    private var topGestureItem: Any? = null
+    private var topPressStarted: kotlin.time.TimeMark? = null
+    private var topTapJob: Job? = null
+
+    fun cancelTopGesture() {
+        topTapJob?.cancel()
+        topTapJob = null
+        topPressStarted = null
+        topGestureItem = null
+        topGesture.cancel()
+    }
+
+    private fun atTop(itemKey: Any): Boolean {
+        val current = itemFor(itemKey) ?: return false
+        return !state.canScrollBackward && TvLanePolicy.vertical(items(), current.index, current.lane, false) == null
+    }
+
+    private fun handleTopGesture(itemKey: Any, key: Key, type: KeyEventType): Boolean {
+        if (onTopRefresh == null || onTopTabs == null) return false
+        if (key != Key.DirectionUp) {
+            if (type == KeyEventType.KeyDown) cancelTopGesture()
+            return false
+        }
+        if (type == KeyEventType.KeyDown) {
+            // Repeated key-downs during a hold must be swallowed, not count as taps.
+            if (topGesture.isPressed) return true
+            if (heldKey == key || (!atTop(itemKey) && !(topGesture.isWaiting && topGestureItem == itemKey))) return false
+            cancelHold()
+            topTapJob?.cancel()
+            topTapJob = null
+            topGestureItem = itemKey
+            topGesture.press()
+            topPressStarted = kotlin.time.TimeSource.Monotonic.markNow()
+            return true
+        }
+        if (type == KeyEventType.KeyUp && topGesture.isPressed) {
+            val result = topGesture.release(topPressStarted?.elapsedNow()?.inWholeMilliseconds ?: 0L)
+            topPressStarted = null
+            when (result) {
+                TvTopUpGesture.Result.WaitForDoubleTap -> {
+                    topTapJob = scope.launch {
+                        delay(TvTopUpGesture.DOUBLE_TAP_MILLIS)
+                        topTapJob = null
+                        topGestureItem = null
+                        if (topGesture.finishWaiting() == TvTopUpGesture.Result.Refresh) onTopRefresh?.invoke()
+                    }
+                }
+                TvTopUpGesture.Result.Refresh -> {
+                    topGestureItem = null
+                    onTopRefresh?.invoke()
+                }
+                TvTopUpGesture.Result.FocusSelectedTab -> {
+                    topGestureItem = null
+                    onTopTabs?.invoke()
+                }
+                TvTopUpGesture.Result.None -> Unit
+            }
+            return true
+        }
+        return false
+    }
     private val requesters = mutableMapOf<Any, FocusRequester>()
     private var moving: Job? = null
     private var pending: Key? = null
@@ -172,6 +288,7 @@ internal class TvGridNavigation(
     }
 
     fun handleKey(itemKey: Any, key: Key, type: KeyEventType): Boolean {
+        if (handleTopGesture(itemKey, key, type)) return true
         if (key != Key.DirectionDown && key != Key.DirectionUp) {
             if (type == KeyEventType.KeyDown && (key == Key.DirectionLeft || key == Key.DirectionRight)) {
                 cancelHold()
@@ -267,6 +384,7 @@ internal class TvGridNavigation(
     // Native focus restoration, including Back from a detail view, must reveal
     // the returning tile. During controlled movement the lane controller owns scrolling.
     fun onFocused(key: Any) {
+        if (topGestureItem != null && topGestureItem != key) cancelTopGesture()
         if (moving?.isActive == true || holding) return
         val item = itemFor(key) ?: return
         val layout = state.layoutInfo
@@ -356,6 +474,9 @@ internal class TvGridNavigation(
         if (target == null && canScroll) {
             // Reveal the next tile but never send focus to another column.
             scroll((end - start).coerceAtLeast(1) * 0.38f * if (down) 1f else -1f)
+            // A prepended post can become visible before its FocusRequester is registered.
+            // Let the lazy grid finish composing it before deciding there is no next post.
+            withFrameNanos { }
             target = candidate()
         }
         if (target == null) return itemKey

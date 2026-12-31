@@ -171,6 +171,26 @@ class TimelinePresenterFilterTest {
     }
 
     @Test
+    fun localCardMatchesFollowedActorRatherThanRepostedOrQuotedAuthor() {
+        val chosen = createSampleUser().copy(key = MicroBlogKey("chosen", "x.com"))
+        val other = chosen.copy(key = MicroBlogKey("other", "x.com"))
+        val filter = TimelineFilterConfig(allowedAuthorKeys = listOf(chosen.key))
+        assertTrue(createSampleStatus(chosen).matchesTimelineFilter(filter))
+        assertFalse(createSampleStatus(other).matchesTimelineFilter(filter))
+        val repostByChosen = UiTimelineV2.TimelinePostItem(
+            post = createSampleStatus(chosen),
+            presentation = UiTimelineV2.PostPresentation(repost = createSampleStatus(other)),
+        )
+        val repostByOther = UiTimelineV2.TimelinePostItem(
+            post = createSampleStatus(other),
+            presentation = UiTimelineV2.PostPresentation(repost = createSampleStatus(chosen)),
+        )
+        assertTrue(repostByChosen.matchesTimelineFilter(filter))
+        assertFalse(repostByOther.matchesTimelineFilter(filter))
+        assertFalse(repostByChosen.matchesTimelineFilter(filter.copy(excludedKinds = listOf(TimelinePostKind.Repost))))
+    }
+
+    @Test
     fun postTraitsOnlyMarksReplyWhenParentUserDiffersFromCurrentUser() {
         val currentUser = createSampleUser()
         val original = createSampleStatus(currentUser)

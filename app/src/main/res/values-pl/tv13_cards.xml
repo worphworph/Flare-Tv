@@ -1,0 +1,23 @@
+<resources>
+    <string name="tv13_add_source">Dodaj istniejące źródło</string>
+    <string name="tv13_create_local">Utwórz własną kartę</string>
+    <string name="tv13_edit_local">Edytuj własną kartę</string>
+    <string name="tv13_local_description">Wybierz obserwowane konta. Prywatna karta filtruje wpisy dostępne na osi obserwowanych; nie tworzy listy na X ani nie pobiera osobno wpisów każdego autora.</string>
+    <string name="tv13_choose_account">Wybierz swoje konto X</string>
+    <string name="tv13_no_accounts">Brak dostępnego konta X</string>
+    <string name="tv13_change_account">Zmień konto</string>
+    <string name="tv13_card_name">Nazwa karty</string>
+    <string name="tv13_search_followed">Szukaj obserwowanych</string>
+    <string name="tv13_selected">Wybrano: %1$d</string>
+    <string name="tv13_clear_selected">Wyczyść zaznaczenie</string>
+    <string name="tv13_loading_followed">Wczytywanie obserwowanych…</string>
+    <string name="tv13_no_followed">Brak pasujących kont</string>
+    <string name="tv13_more_followed">Wczytaj więcej kont</string>
+    <string name="tv13_create">Utwórz kartę</string>
+    <string name="tv13_save">Zapisz kartę</string>
+    <string name="tv13_move">Przenieś</string>
+    <string name="tv13_finish_move">Zakończ przesuwanie ↑↓</string>
+    <string name="tv13_remove">Usuń</string>
+    <string name="tv13_remove_title">Usunąć tę kartę?</string>
+    <string name="tv13_remove_description">Zostanie usunięta tylko ta karta; konto, obserwowani i zapisane wpisy się nie zmienią.</string>
+</resources>

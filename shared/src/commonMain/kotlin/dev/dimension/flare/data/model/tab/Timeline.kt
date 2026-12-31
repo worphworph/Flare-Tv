@@ -15,6 +15,7 @@ import dev.dimension.flare.data.model.appearance.TimelineAppearance
 import dev.dimension.flare.data.model.appearance.toBag
 import dev.dimension.flare.data.model.appearance.toPatch
 import dev.dimension.flare.data.model.appearance.withPatch
+import dev.dimension.flare.data.platform.CommonTimelineSpecs
 import dev.dimension.flare.data.repository.AccountService
 import dev.dimension.flare.di.koinGet
 import dev.dimension.flare.di.koinInject
@@ -60,7 +61,15 @@ internal data class TabSettingsV2(
 public data class TimelineFilterConfig(
     val excludedKinds: List<TimelinePostKind> = emptyList(),
     val excludedContents: List<TimelinePostContent> = emptyList(),
-)
+    /** Non-empty only for local followed-account cards. Match the outer post author, not a quoted author. */
+    val allowedAuthorKeys: List<MicroBlogKey> = emptyList(),
+) {
+    // Preserve the two-argument constructor used by native Apple clients.
+    public constructor(
+        excludedKinds: List<TimelinePostKind>,
+        excludedContents: List<TimelinePostContent>,
+    ) : this(excludedKinds, excludedContents, emptyList())
+}
 
 @Immutable
 @Serializable
@@ -141,8 +150,30 @@ public class UiSourceTimelineTabItem internal constructor(
 ) : UiTimelineTabItem {
     public companion object {}
 
-    public fun duplicateForTv(newId: String): UiSourceTimelineTabItem =
-        UiSourceTimelineTabItem(newId, source, presentation, title, icon, appearancePatch, enabled)
+    /** The account whose chronological Following feed supplies this local card. */
+    public val localFollowedAccountsOwner: MicroBlogKey?
+        get() = source?.ownerAccountKey?.takeIf { filterConfig.allowedAuthorKeys.isNotEmpty() }
+
+    /**
+     * Create or edit a local card without creating an X list or another remote feed.
+     * The canonical Following cache is reused; the card's persisted filter selects
+     * actual author identities and its separate ID owns its presentation.
+     */
+    public fun withFollowedAccounts(
+        name: String,
+        authors: List<MicroBlogKey>,
+        filters: TimelineFilterConfig = filterConfig,
+    ): UiTimelineTabItem {
+        require(localFollowedAccountsOwner != null)
+        require(name.isNotBlank())
+        require(authors.isNotEmpty())
+        return withPresentationOverrides(
+            title = name.trim(),
+            icon = icon,
+            enabled = false,
+            filterConfig = filters.copy(allowedAuthorKeys = authors.distinct()),
+        )
+    }
 
     override val filterConfig: TimelineFilterConfig
         get() = presentation?.filterConfig ?: TimelineFilterConfig()
@@ -157,19 +188,22 @@ public class UiSourceTimelineTabItem internal constructor(
         enabled: Boolean,
         filterConfig: TimelineFilterConfig,
     ): UiTimelineTabItem {
+        val selectedAuthors = filterConfig.allowedAuthorKeys.ifEmpty { this.filterConfig.allowedAuthorKeys }
+        val effectiveFilter = filterConfig.copy(allowedAuthorKeys = selectedAuthors)
+        val includeInMixed = enabled && selectedAuthors.isEmpty()
         val updatedPresentation =
             presentation?.withOverrides(
                 titleOverride = title,
                 iconOverride = icon,
                 appearancePatch = appearancePatch,
-                enabled = enabled,
-                filterConfig = filterConfig,
+                enabled = includeInMixed,
+                filterConfig = effectiveFilter,
             ) ?: TimelinePresentation(
                 titleOverride = title,
                 iconOverride = icon,
                 appearanceOverride = appearancePatch?.takeUnless { it == AppearancePatch.EMPTY }?.toBag(),
-                enabled = enabled,
-                filterConfig = filterConfig,
+                enabled = includeInMixed,
+                filterConfig = effectiveFilter,
             )
         return UiSourceTimelineTabItem(
             id = id,
@@ -181,6 +215,36 @@ public class UiSourceTimelineTabItem internal constructor(
             enabled = updatedPresentation.enabled,
         )
     }
+}
+
+/** A new persisted local card with a user-chosen title and an explicit author selection. */
+@HiddenFromObjC
+public fun createLocalFollowedAccountsCard(
+    cardId: String,
+    owner: MicroBlogKey,
+    name: String,
+    authors: List<MicroBlogKey>,
+    filters: TimelineFilterConfig = TimelineFilterConfig(),
+): UiSourceTimelineTabItem {
+    require(name.isNotBlank())
+    require(authors.isNotEmpty())
+    val source = CommonTimelineSpecs.home.source(TimelineSpec.AccountBasedData(owner))
+    val presentation =
+        TimelinePresentation(
+            titleOverride = name.trim(),
+            iconOverride = UiIcon.List.asType(),
+            enabled = false,
+            filterConfig = filters.copy(allowedAuthorKeys = authors.distinct()),
+        )
+    return UiSourceTimelineTabItem(
+        id = cardId,
+        source = source,
+        presentation = presentation,
+        title = UiText.Raw(name.trim()),
+        icon = UiIcon.List.asType(),
+        appearancePatch = null,
+        enabled = false,
+    )
 }
 
 @Immutable

@@ -1,0 +1,23 @@
+<resources>
+    <string name="tv13_add_source">Add existing source</string>
+    <string name="tv13_create_local">Create custom card</string>
+    <string name="tv13_edit_local">Edit custom card</string>
+    <string name="tv13_local_description">Choose followed accounts. This private card filters posts available in your Following feed; it does not create a list on X or download each account separately.</string>
+    <string name="tv13_choose_account">Choose your X account</string>
+    <string name="tv13_no_accounts">No X account available</string>
+    <string name="tv13_change_account">Change account</string>
+    <string name="tv13_card_name">Card name</string>
+    <string name="tv13_search_followed">Search followed accounts</string>
+    <string name="tv13_selected">Selected: %1$d</string>
+    <string name="tv13_clear_selected">Clear selection</string>
+    <string name="tv13_loading_followed">Loading followed accounts…</string>
+    <string name="tv13_no_followed">No matching accounts</string>
+    <string name="tv13_more_followed">Load more accounts</string>
+    <string name="tv13_create">Create card</string>
+    <string name="tv13_save">Save card</string>
+    <string name="tv13_move">Move</string>
+    <string name="tv13_finish_move">Finish moving ↑↓</string>
+    <string name="tv13_remove">Remove</string>
+    <string name="tv13_remove_title">Remove this card?</string>
+    <string name="tv13_remove_description">Only this card will be removed. Your account, followed accounts and saved posts will not be changed.</string>
+</resources>

@@ -82,6 +82,8 @@ public fun LazyStatusVerticalStaggeredGrid(
     cardGridPadding: Dp? = null,
     tvReadingScroll: Boolean = false,
     tvReadingNextFocus: FocusRequester? = null,
+    tvOnTopRefresh: (() -> Unit)? = null,
+    tvOnTopTabs: (() -> Unit)? = null,
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
     val displayMode = LocalTimelineAppearance.current.timelineDisplayMode
@@ -150,13 +152,19 @@ public fun LazyStatusVerticalStaggeredGrid(
     val playbackScope = rememberCoroutineScope()
     val railFocus = LocalTvRailFocus.current
     val tvNavigation = remember(state, playbackScope, railFocus) { TvGridNavigation(state, playbackScope, railFocus) }
-    DisposableEffect(tvNavigation) { onDispose { tvNavigation.cancelHold() } }
+    DisposableEffect(tvNavigation) { onDispose { tvNavigation.cancelHold(); tvNavigation.cancelTopGesture() } }
     val readingFocus = remember { FocusRequester() }
     val readingTargets = remember { TvReadingTargets(readingFocus) }
     val readingScroll = remember(state, playbackScope) { TvReadingScroll(state, playbackScope) }
     DisposableEffect(readingScroll) { onDispose { readingScroll.cancel() } }
     val scrollSpeed = LocalGlobalAppearance.current.tvScrollSpeed.coerceIn(0.5f, 2f)
-    androidx.compose.runtime.SideEffect { tvNavigation.speed = scrollSpeed; readingScroll.speed = scrollSpeed }
+    SideEffect {
+        tvNavigation.speed = scrollSpeed
+        readingScroll.speed = scrollSpeed
+        tvNavigation.onTopRefresh = tvOnTopRefresh
+        tvNavigation.onTopTabs = tvOnTopTabs
+        if (tvOnTopRefresh == null || tvOnTopTabs == null) tvNavigation.cancelTopGesture()
+    }
     var readingFocused by remember { mutableStateOf(false) }
     LaunchedEffect(tv, tvReadingScroll) {
         if (tv && tvReadingScroll) runCatching { readingFocus.requestFocus() }
@@ -206,7 +214,16 @@ public fun LazyStatusVerticalStaggeredGrid(
     ) {
         LazyVerticalStaggeredGrid(
             modifier =
-                gridModifier.then(readingModifier).then(if (tv && !tvReadingScroll) Modifier.focusRestorer().focusGroup() else Modifier).onGloballyPositioned {
+                gridModifier.then(readingModifier).then(
+                    if (tv && !tvReadingScroll) Modifier
+                        .onFocusChanged { if (!it.hasFocus) tvNavigation.cancelTopGesture() }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key != Key.DirectionUp) tvNavigation.cancelTopGesture()
+                            false
+                        }
+                        .focusRestorer().focusGroup()
+                    else Modifier,
+                ).onGloballyPositioned {
                     val bounds = Rect(it.positionInWindow(), it.size.toSize())
                     // Scaffold/window padding reserves the area occupied by bars.
                     val viewport =

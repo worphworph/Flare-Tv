@@ -28,21 +28,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.dimension.flare.ui.component.LocalTvNavigation
-import dev.dimension.flare.data.model.tab.UiSourceTimelineTabItem
-import java.util.UUID
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -115,7 +105,6 @@ internal fun TabAddBottomSheet(
     onAddTab: (UiTimelineTabItem) -> Unit,
     onDeleteTab: (String) -> Unit,
     toAddRssSource: () -> Unit,
-    onDuplicate: ((UiTimelineTabItem) -> Unit)? = null,
 ) {
     val tv = LocalTvNavigation.current
     val firstFocus = remember { FocusRequester() }
@@ -138,11 +127,6 @@ internal fun TabAddBottomSheet(
                         }
                     },
             )
-            if (tv && onDuplicate != null && tabItem is UiSourceTimelineTabItem) {
-                TextButton(onClick = { onDuplicate.invoke(tabItem.duplicateForTv(UUID.randomUUID().toString())) }) {
-                    Text(stringResource(R.string.tv_duplicate_tab))
-                }
-            }
             }
         }
         Column(
@@ -425,7 +409,16 @@ internal fun LazyItemScope.TabCustomItem(
     onTvMove: ((Int) -> Unit)? = null,
 ) {
     val tv = LocalTvNavigation.current
-    var moving by remember(item.id) { mutableStateOf(false) }
+    if (tv) {
+        TvManageTabRow(
+            item = item,
+            modifier = modifier,
+            onEdit = { editTab(item) },
+            onMove = onTvMove,
+            onDelete = if (canSwipeToDelete) { { deleteTab(item) } } else null,
+        )
+        return
+    }
     val haptics = LocalHapticFeedback.current
     val swipeState =
         rememberSwipeToDismissBoxState()
@@ -481,8 +474,8 @@ internal fun LazyItemScope.TabCustomItem(
             ) {
                 SegmentedListItem(
                     elevation = ListItemDefaults.elevation(elevation),
-                    selected = isDragging || isSwiping || isEditing || moving,
-                    onClick = { if (tv) editTab(item) },
+                    selected = isDragging || isSwiping || isEditing,
+                    onClick = {},
                     shapes = shapes,
                     content = {
                         UiText(item.title)
@@ -506,12 +499,7 @@ internal fun LazyItemScope.TabCustomItem(
                             }
                             IconButton(
                                 modifier =
-                                    if (tv) Modifier.onFocusChanged { if (!it.isFocused) moving = false }.onPreviewKeyEvent { event ->
-                                        if (moving && event.type == KeyEventType.KeyDown && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
-                                            onTvMove?.invoke(if (event.key == Key.DirectionUp) -1 else 1)
-                                            true
-                                        } else false
-                                    } else Modifier.draggableHandle(
+                                    Modifier.draggableHandle(
                                         onDragStarted = {
                                             haptics.performHapticFeedback(
                                                 HapticFeedbackType.Confirm,
@@ -523,7 +511,7 @@ internal fun LazyItemScope.TabCustomItem(
                                             )
                                         },
                                     ),
-                                onClick = { if (tv) moving = !moving },
+                                onClick = {},
                             ) {
                                 FAIcon(
                                     FontAwesomeIcons.Solid.Bars,

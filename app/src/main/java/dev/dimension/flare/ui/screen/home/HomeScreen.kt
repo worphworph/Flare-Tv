@@ -68,6 +68,7 @@ import compose.icons.fontawesomeicons.solid.EllipsisVertical
 import compose.icons.fontawesomeicons.solid.ClockRotateLeft
 import compose.icons.fontawesomeicons.solid.Gear
 import compose.icons.fontawesomeicons.solid.House
+import compose.icons.fontawesomeicons.solid.List
 import compose.icons.fontawesomeicons.solid.MagnifyingGlass
 import compose.icons.fontawesomeicons.solid.Pen
 import compose.icons.fontawesomeicons.solid.PenToSquare
@@ -201,6 +202,15 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                     TvAccountAction(user.handle.display, Route.Profile.Following(AccountType.Specific(account.accountKey), user.key))
                 }
             }
+            // Expose the existing list-manager route directly in the TV rail.
+            // The account's real List shortcut is authoritative; no new remote
+            // capability or mutation is introduced by this entry.
+            val listChoices = accountItems.mapNotNull { account ->
+                val route = account.tabs.firstOrNull { it.title == UiStrings.List }?.let(::getDirection) as? Route.Lists.List
+                val user = account.user.takeSuccess()
+                if (route != null && user != null) TvAccountAction(user.handle.display, route) else null
+            }
+            val listSelected = listChoices.any { it.route == currentBackStackKey || it.route == currentRoute }
             val bookmarkChoices = accountItems.mapNotNull { account ->
                 val route = account.tabs.firstOrNull { it.title == UiStrings.Bookmark }?.let(::getDirection)
                 val user = account.user.takeSuccess()
@@ -368,6 +378,9 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                                 }
                                 tvRailItem(followingChoices.any { it.route == currentBackStackKey }, R.string.following_title, FontAwesomeIcons.Solid.Users, followingChoices.isNotEmpty(), focus = tvRailFocus.takeIf { followingChoices.any { choice -> choice.route == currentBackStackKey } }) {
                                     chooseTvAccount(followingChoices, true)
+                                }
+                                tvRailItem(listSelected, R.string.home_tab_list_title, FontAwesomeIcons.Solid.List, listChoices.isNotEmpty(), focus = tvRailFocus.takeIf { listSelected }) {
+                                    chooseTvAccount(listChoices, true)
                                 }
                                 if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Discover)) {
                                     tvRailItem(currentBackStackKey is Route.Discover, R.string.home_tab_discover_title, FontAwesomeIcons.Solid.MagnifyingGlass, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Discover }) {

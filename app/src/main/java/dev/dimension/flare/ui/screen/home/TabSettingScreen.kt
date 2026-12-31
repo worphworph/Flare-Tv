@@ -40,6 +40,7 @@ import compose.icons.fontawesomeicons.solid.TableList
 import dev.dimension.flare.R
 import dev.dimension.flare.data.model.tab.TimelineMergePolicy
 import dev.dimension.flare.data.model.tab.UiGroupTimelineTabItem
+import dev.dimension.flare.data.model.tab.UiSourceTimelineTabItem
 import dev.dimension.flare.data.model.tab.UiTimelineTabItem
 import dev.dimension.flare.data.model.tab.isSystemHomeMixedTimeline
 import dev.dimension.flare.data.model.tab.withSystemHomeMixedTimelineEnabled
@@ -47,14 +48,17 @@ import dev.dimension.flare.ui.component.BackButton
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.status.ListEmptyView
 import dev.dimension.flare.ui.model.onSuccess
+import dev.dimension.flare.ui.model.takeSuccess
 import dev.dimension.flare.ui.presenter.home.HomeTabSettingsPresenter
 import dev.dimension.flare.ui.presenter.invoke
 import dev.dimension.flare.ui.screen.settings.AllTabsPresenter
 import dev.dimension.flare.ui.screen.settings.EditTabDialog
 import dev.dimension.flare.ui.screen.settings.TabAddBottomSheet
 import dev.dimension.flare.ui.screen.settings.TabCustomItem
+import dev.dimension.flare.ui.screen.settings.TvFollowedCardWizard
 import dev.dimension.flare.ui.theme.first
 import dev.dimension.flare.ui.theme.last
 import dev.dimension.flare.ui.theme.screenHorizontalPadding
@@ -71,6 +75,9 @@ internal fun TabSettingScreen(
     toAddRssSource: () -> Unit,
     toGroupConfig: (UiGroupTimelineTabItem?) -> Unit,
 ) {
+    val tv = LocalTvNavigation.current
+    var creatingLocalCard by remember { mutableStateOf(false) }
+    var editingLocalCard by remember { mutableStateOf<UiSourceTimelineTabItem?>(null) }
     val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val haptics = LocalHapticFeedback.current
     val state by producePresenter {
@@ -127,12 +134,21 @@ internal fun TabSettingScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.tab_settings_add_tab)) },
+                                text = { Text(stringResource(if (tv) R.string.tv13_add_source else R.string.tab_settings_add_tab)) },
                                 onClick = {
                                     showMenu = false
                                     state.setAddTab(true)
                                 },
                             )
+                            if (tv) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.tv13_create_local)) },
+                                    onClick = {
+                                        showMenu = false
+                                        creatingLocalCard = true
+                                    },
+                                )
+                            }
                         }
                     }
                 },
@@ -215,11 +231,16 @@ internal fun TabSettingScreen(
             itemsIndexed(state.currentTabs, key = { _, item -> item.id }) { index, item ->
                 TabCustomItem(
                     item = item,
-                    onTvMove = { delta -> state.currentTabs.getOrNull(index + delta)?.let { state.moveTab(item.id, it.id) } },
+                    onTvMove = { delta ->
+                        val activeIndex = state.currentTabs.indexOfFirst { it.id == item.id }
+                        state.currentTabs.getOrNull(activeIndex + delta)?.let { state.moveTab(item.id, it.id) }
+                    },
                     shapes = ListItemDefaults.segmentedShapes2(index, state.currentTabs.size),
                     deleteTab = { state.deleteTab(it) },
                     editTab = {
-                        if (it is UiGroupTimelineTabItem && !it.isSystemHomeMixedTimeline) {
+                        if (tv && it is UiSourceTimelineTabItem && it.localFollowedAccountsOwner != null) {
+                            editingLocalCard = it
+                        } else if (it is UiGroupTimelineTabItem && !it.isSystemHomeMixedTimeline) {
                             toGroupConfig(it)
                         } else {
                             state.setEditTab(it)
@@ -247,7 +268,18 @@ internal fun TabSettingScreen(
                 state.deleteTab(key)
             },
             toAddRssSource = toAddRssSource,
-            onDuplicate = { tab -> state.addTab(tab); state.setAddTab(false); state.setEditTab(tab) },
+        )
+    }
+    if (creatingLocalCard || editingLocalCard != null) {
+        TvFollowedCardWizard(
+            accountProfiles = state.allTabsState.accountTabs.takeSuccess()?.map { it.profile }.orEmpty(),
+            existing = editingLocalCard,
+            onDismiss = { creatingLocalCard = false; editingLocalCard = null },
+            onConfirm = { card ->
+                if (editingLocalCard == null) state.addTab(card) else state.updateTab(card)
+                creatingLocalCard = false
+                editingLocalCard = null
+            },
         )
     }
 }

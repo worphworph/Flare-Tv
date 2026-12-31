@@ -7,18 +7,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.foundation.layout.heightIn
 import dev.dimension.flare.ui.component.DateTimeText
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,6 +40,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import kotlin.time.TimeSource
+import kotlin.time.TimeMark
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -95,6 +98,16 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     var focused by remember(item.stableItemKey) { mutableStateOf(false) }
     var zone by remember(item.stableItemKey) { mutableStateOf(TvPostZone.Whole) }
     var horizontalHeld by remember(item.stableItemKey) { mutableStateOf<Key?>(null) }
+    var okDown by remember(item.stableItemKey) { mutableStateOf<TimeMark?>(null) }
+    val actionFocus = remember(item.stableItemKey) { FocusRequester() }
+    var footerActive by remember(item.stableItemKey) { mutableStateOf(false) }
+    val hasFooter = post.hasVisiblePostActions(appearance, isDetail = false)
+    LaunchedEffect(footerActive) {
+        if (footerActive) {
+            withFrameNanos { }
+            if (!runCatching { actionFocus.requestFocus() }.getOrDefault(false)) footerActive = false
+        }
+    }
     val warning = post.contentWarning?.original?.innerText.orEmpty()
     val warningHidden = warning.isNotBlank() && !appearance.expandContentWarning
     val body = remember(post.content, post.card, post.translationDisplayState, appearance.aiConfig.showOriginalWithTranslation, warningHidden, warning) {
@@ -131,10 +144,35 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     Box(modifier = modifier.fillMaxWidth().focusRequester(requester)
         .onFocusChanged {
             focused = it.isFocused
-            if (focused) navigation?.onFocused(item.stableItemKey) else { zone = TvPostZone.Whole; horizontalHeld = null }
+            if (focused) { navigation?.onFocused(item.stableItemKey); footerActive = false }
+            if (!it.hasFocus) { zone = TvPostZone.Whole; horizontalHeld = null; footerActive = false; okDown = null }
         }
         .onPreviewKeyEvent { event ->
-            when (event.key) {
+            if (footerActive && !focused) {
+                // Subsequent OK reaches the real action button, never the opening long press.
+                if (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.Back) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        requester.requestFocus()
+                        footerActive = false
+                    }
+                    true
+                } else false
+            } else when (event.key) {
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                    when (event.type) {
+                        KeyEventType.KeyDown -> { if (okDown == null) okDown = TimeSource.Monotonic.markNow(); true }
+                        KeyEventType.KeyUp -> {
+                            val held = okDown
+                            okDown = null
+                            if (held != null) {
+                                if (tvPostPressOpensFooter(held.elapsedNow().inWholeMilliseconds, hasFooter)) footerActive = true
+                                else if (zone == TvPostZone.Media && media != null) openMedia() else openPost()
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                }
                 Key.DirectionUp, Key.DirectionDown -> {
                     if (event.type == KeyEventType.KeyDown) zone = TvPostZone.Whole
                     navigation?.handleKey(item.stableItemKey, event.key, event.type) == true
@@ -171,9 +209,15 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
         .padding(8.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                val textShape = RoundedCornerShape(8.dp)
-                Column(Modifier.weight(1f - fraction).padding(4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val textShape = RoundedCornerShape(8.dp)
+            TvBalancedPreviewLayout(
+                modifier = Modifier.fillMaxWidth(),
+                fraction = fraction,
+                mediaRatio = media?.let { TvLanePolicy.previewAspectRatio(it.carouselAspectRatio) },
+                defaultMediaHeight = (if (single) 225.dp else 170.dp) * mediaScale,
+                textOnlyCap = textCap,
+                header = {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         post.user?.avatar?.let { AvatarComponent(data = it, contentDescription = null, size = 26.dp) }
                         PlatformText(post.user?.name?.innerText.orEmpty().ifBlank { post.user?.handle?.display.orEmpty() }, modifier = Modifier.weight(1f), style = PlatformTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -181,13 +225,14 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
                     }
                     val subtitle = listOfNotNull(post.user?.handle?.display?.takeIf { it.isNotBlank() }, item.presentation.message?.user?.name?.innerText?.let { "↻ $it" }).joinToString(" · ")
                     if (subtitle.isNotBlank()) PlatformText(subtitle, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TvParagraphPreview(body, textStyle, LocalTvPostParagraphSpacing.current, textCap, Modifier.fillMaxWidth())
                 }
-                if (media != null) {
-                    BoxWithConstraints(Modifier.weight(fraction).padding(2.dp), contentAlignment = Alignment.TopCenter) {
-                        val ratio = TvLanePolicy.previewAspectRatio(media.carouselAspectRatio)
-                        val mediaWidth = minOf(maxWidth, (if (single) 225.dp else 170.dp) * mediaScale * ratio)
-                        Box(Modifier.width(mediaWidth).aspectRatio(ratio).clip(textShape).background(Color.Black)) {
+                },
+                text = { cap, preferred ->
+                    TvParagraphPreview(body, textStyle, LocalTvPostParagraphSpacing.current, cap, Modifier.fillMaxWidth(), preferred)
+                },
+                mediaContent = {
+                    if (media != null) {
+                        Box(Modifier.fillMaxSize().clip(textShape).background(Color.Black)) {
                             val preview = media.preview
                             NetworkImage(preview, media.description, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             if (video != null) {
@@ -207,11 +252,65 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
                             }
                         }
                     }
-                }
+                },
+            )
+            if (hasFooter) {
+                StatusActions(post.actions, modifier = Modifier.fillMaxWidth(), tvFooterEnabled = footerActive, firstActionFocus = actionFocus)
             }
-            if (post.hasVisiblePostActions(appearance, isDetail = false)) {
-                StatusActions(post.actions, modifier = Modifier.fillMaxWidth())
-            }
+        }
+    }
+}
+
+public fun tvPostPressOpensFooter(heldMillis: Long, hasFooter: Boolean): Boolean = hasFooter && heldMillis >= 500
+
+/** Height of media determines the preview budget; allow a modest amount for a complete paragraph.
+ *  A brief post must not shrink its media to a line or emoji. */
+public fun tvBalancedMediaHeight(base: Int, textHeight: Int, maximum: Int): Int {
+    if (base <= 0 || maximum <= 0) return 0
+    val lower = (base * .88f).roundToInt()
+    val upper = (base * 1.15f).roundToInt()
+    return (if (textHeight in lower..upper) textHeight else base).coerceAtMost(maximum)
+}
+
+@Composable
+private fun TvBalancedPreviewLayout(
+    modifier: Modifier,
+    fraction: Float,
+    mediaRatio: Float?,
+    defaultMediaHeight: Dp,
+    textOnlyCap: Dp,
+    header: @Composable () -> Unit,
+    text: @Composable (Dp, Dp?) -> Unit,
+    mediaContent: @Composable () -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val width = constraints.maxWidth
+        val gap = if (mediaRatio == null) 0 else 8.dp.roundToPx()
+        val padding = 4.dp.roundToPx()
+        val mediaColumnWidth = ((width - gap) * fraction).roundToInt().coerceAtLeast(0)
+        val textColumnWidth = (width - gap - mediaColumnWidth).coerceAtLeast(1)
+        val textWidth = (textColumnWidth - 2 * padding).coerceAtLeast(1)
+        val headerPlace = subcompose("header", header).single().measure(Constraints.fixedWidth(textWidth))
+        val textStart = padding + headerPlace.height + 3.dp.roundToPx()
+        val ratio = mediaRatio ?: 1f
+        val maxMediaHeight = ((mediaColumnWidth - 4.dp.roundToPx()).coerceAtLeast(0) / ratio).roundToInt()
+        val baseMedia = if (mediaRatio != null) minOf(defaultMediaHeight.roundToPx(), maxMediaHeight) else 0
+        val preferredCap = (baseMedia + 2.dp.roundToPx() - textStart).coerceAtLeast(0)
+        val budget = if (mediaRatio == null) textOnlyCap.roundToPx()
+            else ((baseMedia * 1.15f).roundToInt() + 2.dp.roundToPx() - textStart).coerceAtLeast(38.dp.roundToPx())
+        val textPlace = if (budget > 0) subcompose("text") {
+            text(budget.toDp(), preferredCap.toDp().takeIf { mediaRatio != null })
+        }.single().measure(Constraints(0, textWidth, 0, budget)) else null
+        val leftHeight = textStart + (textPlace?.height ?: 0) + padding
+        val mediaHeight = tvBalancedMediaHeight(baseMedia, leftHeight - 4.dp.roundToPx(), maxMediaHeight)
+        val mediaWidth = (mediaHeight * ratio).roundToInt().coerceAtMost(mediaColumnWidth)
+        val mediaPlace = if (mediaRatio != null && mediaWidth > 0 && mediaHeight > 0) subcompose("media", mediaContent)
+            .single().measure(Constraints.fixed(mediaWidth, mediaHeight)) else null
+        val contentHeight = maxOf(leftHeight, (mediaPlace?.height ?: 0) + 4.dp.roundToPx())
+        layout(width, contentHeight.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            headerPlace.placeRelative(padding, padding)
+            textPlace?.placeRelative(padding, textStart)
+            mediaPlace?.placeRelative(textColumnWidth + gap + (mediaColumnWidth - mediaWidth) / 2, 2.dp.roundToPx())
         }
     }
 }

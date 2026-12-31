@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -1028,6 +1029,8 @@ internal fun StatusActions(
     items: ImmutableList<ActionMenu>,
     modifier: Modifier = Modifier,
     isPost: Boolean = true,
+    tvFooterEnabled: Boolean? = null,
+    firstActionFocus: FocusRequester? = null,
 ) = CompositionLocalProvider(
     PlatformTextStyle provides
         PlatformTheme.typography.postBody.let {
@@ -1082,7 +1085,7 @@ internal fun StatusActions(
                     iconSize
                 }
             val actionModifier =
-                when {
+                (when {
                     !isStretched || displayItems.size == 1 -> {
                         Modifier
                     }
@@ -1103,7 +1106,8 @@ internal fun StatusActions(
                         val trailingNumber = if (isAndroidPost) number.visibleActionNumber(appearanceSettings.showNumbers) else number
                         Modifier.width(actionWidth + if (trailingNumber != null) trailingNumberWidth else 0.dp)
                     }
-                }
+                }).then(if (tvFooterEnabled != null) Modifier.focusProperties { canFocus = tvFooterEnabled } else Modifier)
+                    .then(if (index == 0 && firstActionFocus != null) Modifier.focusRequester(firstActionFocus) else Modifier)
             if (index == displayItems.lastIndex && appearanceSettings.postActionStyle == PostActionStyle.LeftAligned) {
                 Spacer(modifier = Modifier.weight(1f))
             }

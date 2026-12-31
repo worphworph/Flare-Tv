@@ -71,6 +71,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -160,6 +161,7 @@ internal fun HomeTimelineScreen(
     val scope = rememberCoroutineScope()
     val tv = LocalTvNavigation.current
     val feedFocus = remember { FocusRequester() }
+    val selectedTabFocus = remember { FocusRequester() }
     val refreshHome = rememberHomeRefresh()
 
     if (LocalGlobalAppearance.current.deckMode && isBigScreen()) {
@@ -329,7 +331,7 @@ internal fun HomeTimelineScreen(
                         state.pagerState.onSuccess { pagerState ->
                             state.tabState.onSuccess { tabs ->
                                 if (tabs.any()) {
-                                    if (isCompatScreen() && tabs.size > MAX_SCROLLABLE_HOME_TABS) {
+                                    if (!tv && isCompatScreen() && tabs.size > MAX_SCROLLABLE_HOME_TABS) {
                                         HomeTabDropdown(
                                             tabs = tabs,
                                             selectedTabIndex =
@@ -371,7 +373,10 @@ internal fun HomeTimelineScreen(
                                         ) {
                                             tabs.forEachIndexed { index, tab ->
                                                 LeadingIconTab(
-                                                    modifier = if (tv) Modifier.focusProperties { down = feedFocus } else Modifier,
+                                                    modifier = if (tv) Modifier
+                                                        .then(if (index == pagerState.currentPage) Modifier.focusRequester(selectedTabFocus) else Modifier)
+                                                        .focusProperties { down = feedFocus }
+                                                    else Modifier,
                                                     selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                                     unselectedContentColor = LocalContentColor.current,
                                                     selected = index == pagerState.currentPage,
@@ -441,7 +446,7 @@ internal fun HomeTimelineScreen(
                     },
                     actions = {
                         if (tv) {
-                            IconButton(onClick = refreshHome) {
+                            IconButton(onClick = refreshHome, modifier = Modifier.focusProperties { down = feedFocus }) {
                                 FAIcon(FontAwesomeIcons.Solid.ArrowsRotate, contentDescription = stringResource(R.string.tv_refresh_timeline))
                             }
                         }
@@ -482,7 +487,7 @@ internal fun HomeTimelineScreen(
                     }
 
                     HorizontalPager(
-                        modifier = if (tv) Modifier.focusRequester(feedFocus).focusGroup() else Modifier,
+                        modifier = if (tv) Modifier.focusGroup() else Modifier,
                         state = pagerState,
                         key = { index ->
                             tabState.getOrNull(index)?.id ?: "timeline_$index"
@@ -507,6 +512,8 @@ internal fun HomeTimelineScreen(
                                     changeLogState = state,
                                     isHomeTimeline = true,
                                     isCurrentlyVisible = pagerState.currentPage == index,
+                                    tvFeedFocus = feedFocus.takeIf { tv && pagerState.currentPage == index },
+                                    tvSelectedTabFocus = selectedTabFocus.takeIf { tv && pagerState.currentPage == index },
                                     autoRefreshInterval =
                                         LocalAppSettings.current.homeTimelineAutoRefreshInterval,
                                 )
@@ -611,6 +618,8 @@ internal fun TimelineItemContent(
     isCurrentlyVisible: Boolean = true,
     autoRefreshInterval: TimelineAutoRefreshInterval = TimelineAutoRefreshInterval.DISABLED,
     lazyStaggeredGridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    tvFeedFocus: FocusRequester? = null,
+    tvSelectedTabFocus: FocusRequester? = null,
 ) {
     val isBigScreen = isBigScreen()
     val layoutDirection = LocalLayoutDirection.current
@@ -633,6 +642,14 @@ internal fun TimelineItemContent(
             leadingItemCount = if (changeLogState?.changeLog != null && changeLogState.shouldShowChangeLog.takeSuccessOr(false)) 1 else 0,
         )
     val latestState by rememberUpdatedState(state)
+    val gridFocus = remember { FocusRequester() }
+    val showNewPostsBanner = (state.reading != null || state.listState is dev.dimension.flare.common.PagingState.Success) && state.showNewToots
+    var newPostsBannerFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(showNewPostsBanner, tvFeedFocus) {
+        if (!showNewPostsBanner && newPostsBannerFocused && tvFeedFocus != null) {
+            runCatching { gridFocus.requestFocus() }
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer =
@@ -683,9 +700,24 @@ internal fun TimelineItemContent(
                 state = state.lazyListState,
                 contentPadding = contentPadding,
                 allowGalleryMode = true,
+                tvOnTopRefresh = if (tvSelectedTabFocus != null) {
+                    {
+                        if (!latestState.isRefreshing) {
+                            latestState.refreshSync()
+                            changeLogState?.dismissChangeLog()
+                        }
+                    }
+                } else null,
+                tvOnTopTabs = if (tvSelectedTabFocus != null) {
+                    { runCatching { tvSelectedTabFocus.requestFocus() } }
+                } else null,
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        .then(if (tvFeedFocus != null) Modifier
+                            .focusRequester(gridFocus)
+                            .then(if (!showNewPostsBanner) Modifier.focusRequester(tvFeedFocus) else Modifier)
+                        else Modifier)
                         .semantics { testTagsAsResourceId = true }
                         .then(if (isCurrentlyVisible) Modifier.testTag("home-timeline-list") else Modifier),
             ) {
@@ -746,7 +778,16 @@ internal fun TimelineItemContent(
                             .align(Alignment.TopCenter),
                 ) {
                     Glassify(
+                        modifier = if (tvFeedFocus != null && tvSelectedTabFocus != null) Modifier
+                            .then(if (showNewPostsBanner) Modifier.focusRequester(tvFeedFocus) else Modifier)
+                            .focusProperties {
+                                up = tvSelectedTabFocus
+                                down = gridFocus
+                            }
+                            .onFocusChanged { newPostsBannerFocused = it.isFocused }
+                        else Modifier,
                         onClick = {
+                            if (tvFeedFocus != null) runCatching { gridFocus.requestFocus() }
                             state.onNewTootsShown()
                             if (state.reading != null) {
                                 state.reading?.showLatest()
