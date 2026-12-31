@@ -45,8 +45,12 @@ import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
 import compose.icons.fontawesomeicons.solid.CirclePlay
 import dev.dimension.flare.data.model.VideoAutoplay
+import dev.dimension.flare.ui.component.AvatarComponent
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
+import dev.dimension.flare.ui.component.LocalGlobalAppearance
+import dev.dimension.flare.ui.component.LocalPostLineSpacing
+import dev.dimension.flare.ui.component.postLineHeight
 import dev.dimension.flare.ui.component.MediaVideoBadge
 import dev.dimension.flare.ui.component.NetworkImage
 import dev.dimension.flare.ui.component.platform.LocalWifiState
@@ -71,6 +75,9 @@ public fun tvPostZoneAfterHorizontal(zone: TvPostZone, right: Boolean, hasMedia:
 @Composable
 internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester: FocusRequester, modifier: Modifier = Modifier) {
     val appearance = LocalTimelineAppearance.current
+    val fontSizeDelta = LocalGlobalAppearance.current.fontSizeDiff
+    val baseTextStyle = PlatformTheme.typography.postBody
+    val textStyle = baseTextStyle.copy(lineHeight = baseTextStyle.postLineHeight(LocalPostLineSpacing.current))
     val post = item.displayPost
     val uri = LocalUriHandler.current
     val navigation = LocalTvGridNavigation.current
@@ -84,8 +91,7 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     val body = remember(post.content, post.card, post.translationDisplayState, appearance.aiConfig.showOriginalWithTranslation, warningHidden, warning) {
         if (warningHidden) warning
         else post.content.visiblePostText(post.translationDisplayState == TranslationDisplayState.Translated, appearance.aiConfig.showOriginalWithTranslation)
-            .joinToString("
-") { it.innerText }.ifBlank { post.card?.title.orEmpty() }
+            .joinToString("\n") { it.innerText }.ifBlank { post.card?.title.orEmpty() }
     }
     val mediaAllowed = TvLanePolicy.showCompactMedia(appearance.showMedia, warningHidden, post.sensitive, appearance.showSensitiveContent)
     val mediaIndex = if (mediaAllowed) post.images.indexOfFirst {
@@ -146,7 +152,7 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                post.user?.avatar?.let { NetworkImage(it, null, Modifier.size(28.dp).clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop) }
+                post.user?.avatar?.let { AvatarComponent(data = it, contentDescription = null, size = 28.dp) }
                 Column(Modifier.weight(1f)) {
                     PlatformText(post.user?.name?.innerText.orEmpty().ifBlank { post.user?.handle?.display.orEmpty() }, style = PlatformTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     PlatformText(post.user?.handle?.display.orEmpty(), color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -155,12 +161,12 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
             }
             item.presentation.message?.user?.let { user -> PlatformText("↻ " + user.name.innerText, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                val fraction = media?.let { TvLanePolicy.mediaColumnFraction(it.carouselAspectRatio) } ?: 0f
+                val fraction = media?.let { TvLanePolicy.mediaColumnFraction(it.carouselAspectRatio, fontSizeDelta) } ?: 0f
                 val textShape = RoundedCornerShape(8.dp)
                 Column(Modifier.weight(1f - fraction)
                     .border(if (focused && zone == TvPostZone.Text) 2.dp else 0.dp, if (focused && zone == TvPostZone.Text) highlight else Color.Transparent, textShape)
                     .padding(6.dp)) {
-                    PlatformText(body, style = PlatformTheme.typography.postBody, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+                    PlatformText(TvLanePolicy.normalizePreviewText(body), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
                 }
                 if (media != null) {
                     BoxWithConstraints(Modifier.weight(fraction)

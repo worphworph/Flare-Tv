@@ -133,7 +133,10 @@ public fun RichText(
 
             androidx.compose.foundation.layout.Column(
                 modifier = modifier,
-                verticalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { inheritedStyle.lineHeight.toDp() / 2 }),
+                verticalArrangement = Arrangement.spacedBy(with(LocalDensity.current) {
+                    val paragraphStyle = if (LocalTvNavigation.current) parentStyle.merge(renderedStyle) else inheritedStyle
+                    paragraphStyle.lineHeight.toDp() / 2
+                }),
             ) {
                 val inlineContentMap =
                     state.inlineContent

@@ -35,12 +35,21 @@ public object TvLanePolicy {
     public fun compactCardHeight(single: Boolean): Int = if (single) 174 else 220
 
     // Bound the reserved viewport, never the actual image/video which is fitted.
-    public fun mediaColumnFraction(ratio: Float): Float = when {
-        !ratio.isFinite() || ratio <= 0f -> 0.40f
-        ratio < 0.85f -> 0.30f
-        ratio <= 1.2f -> 0.40f
-        else -> 0.55f
+    public fun mediaColumnFraction(ratio: Float, fontSizeDelta: Float = 0f): Float {
+        val base = when {
+            !ratio.isFinite() || ratio <= 0f -> 0.40f
+            ratio < 0.85f -> 0.30f
+            ratio <= 1.2f -> 0.40f
+            else -> 0.55f
+        }
+        val delta = if (fontSizeDelta.isFinite()) fontSizeDelta.coerceIn(-4f, 4f) else 0f
+        return (base - delta * 0.025f).coerceIn(0.24f, 0.62f)
     }
+
+    // Feed previews are bounded regardless of author formatting. Keep one
+    // paragraph boundary, not a stack of empty lines. Full post stays readable.
+    public fun normalizePreviewText(value: String): String =
+        value.replace(Regex("\\r\\n?"), "\n").replace(Regex("\\n[\\t ]*\\n(?:[\\t ]*\\n)*"), "\n").trim()
 
     public fun previewAspectRatio(ratio: Float): Float =
         if (ratio.isFinite() && ratio > 0f) ratio.coerceIn(0.75f, 2.4f) else 16f / 9f

@@ -47,8 +47,11 @@ import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
 import compose.icons.fontawesomeicons.solid.CirclePlay
 import dev.dimension.flare.data.model.VideoAutoplay
+import dev.dimension.flare.ui.component.AvatarComponent
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
+import dev.dimension.flare.ui.component.LocalPostLineSpacing
+import dev.dimension.flare.ui.component.postLineHeight
 import dev.dimension.flare.ui.component.MediaVideoBadge
 import dev.dimension.flare.ui.component.NetworkImage
 import dev.dimension.flare.ui.component.platform.LocalWifiState
@@ -77,6 +80,8 @@ internal fun TvTimelineCard(
     modifier: Modifier = Modifier,
 ) {
     val appearance = LocalTimelineAppearance.current
+    val baseTextStyle = PlatformTheme.typography.postBody
+    val textStyle = baseTextStyle.copy(lineHeight = baseTextStyle.postLineHeight(LocalPostLineSpacing.current))
     val post = item.displayPost
     val uri = LocalUriHandler.current
     val single = !LocalMultipleColumns.current
@@ -171,7 +176,7 @@ internal fun TvTimelineCard(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 post.user?.avatar?.let {
-                    NetworkImage(it, contentDescription = null, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
+                    AvatarComponent(data = it, contentDescription = null, size = 28.dp)
                 }
                 Column(Modifier.weight(1f)) {
                     PlatformText(post.user?.name?.innerText.orEmpty().ifBlank { post.user?.handle?.display.orEmpty() }, style = PlatformTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -182,7 +187,7 @@ internal fun TvTimelineCard(
             item.presentation.message?.user?.let { user ->
                 PlatformText("↻ " + user.name.innerText, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PlatformText(body, style = PlatformTheme.typography.postBody, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+            PlatformText(TvLanePolicy.normalizePreviewText(body), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
             if (video != null) {
                 PlatformText("OK: " + playLabel + " · " + postLabel + " (OK…)", color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

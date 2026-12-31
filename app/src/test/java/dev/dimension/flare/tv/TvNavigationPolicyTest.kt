@@ -80,6 +80,12 @@ class TvNavigationPolicyTest {
         assertEquals(0.40f, TvLanePolicy.mediaColumnFraction(Float.NaN), 0.001f)
     }
 
+    @Test fun largerTextGetsMoreWidthAndPreviewNeverKeepsStacksOfBlankLines() {
+        assertTrue(TvLanePolicy.mediaColumnFraction(16f / 9f, 4f) < TvLanePolicy.mediaColumnFraction(16f / 9f, 0f))
+        assertEquals("A\nB\nC", TvLanePolicy.normalizePreviewText("A\n\n\nB\n \nC"))
+        assertEquals("A\nB", TvLanePolicy.normalizePreviewText("A\r\n\r\nB"))
+    }
+
     @Test fun previewViewportPreservesValidRatiosAndBoundsExtremeContainers() {
         assertEquals(16f / 9f, TvLanePolicy.previewAspectRatio(16f / 9f), 0.001f)
         assertEquals(0.75f, TvLanePolicy.previewAspectRatio(0.5f), 0.001f)
