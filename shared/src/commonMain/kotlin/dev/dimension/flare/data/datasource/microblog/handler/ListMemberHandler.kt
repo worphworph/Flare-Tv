@@ -27,6 +27,7 @@ import dev.dimension.flare.model.MicroBlogKey
 import dev.dimension.flare.ui.model.UiList
 import dev.dimension.flare.ui.model.UiProfile
 import dev.dimension.flare.ui.model.withProxy
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -109,6 +110,37 @@ public class ListMemberHandler(
             .observeReaderFirst("DbListMember") {
                 database.listDao().getListMemberKeysSync(listKey)
             }.map { it.toSet() }
+    }
+
+    /** Full membership is needed before an existing member can be deselected.
+     * Only member keys are retained; this never loads individual timelines. */
+    public suspend fun readMemberKeys(listId: String): Set<MicroBlogKey> {
+        val keys = mutableSetOf<MicroBlogKey>()
+        val seen = mutableSetOf<String>()
+        var request: PagingRequest = PagingRequest.Refresh
+        while (true) {
+            val page = loader.loadMembers(pageSize = 100, request = request, listId = listId)
+            keys += page.data.map { it.key }
+            val next = page.nextKey ?: return keys
+            check(seen.add(next)) { "Repeated list member cursor" }
+            delay(250)
+            request = PagingRequest.Append(next)
+        }
+    }
+
+    /** Explicit, checked native mutation. No speculative cache change or silent failure. */
+    public suspend fun setMemberChecked(listId: String, userKey: MicroBlogKey, member: Boolean) {
+        val listKey = MicroBlogKey(listId, accountKey.host)
+        if (member) {
+            val user = loader.addMember(listId, userKey)
+            database.connect {
+                database.upsertUsers(listOf(user.toDbUser()))
+                database.listDao().insertAllMember(listOf(DbListMember(listKey, user.key)))
+            }
+        } else {
+            loader.removeMember(listId, userKey)
+            database.connect { database.listDao().deleteMemberFromList(memberKey = userKey, listKey = listKey) }
+        }
     }
 
     public suspend fun addMember(

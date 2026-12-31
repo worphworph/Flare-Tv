@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -23,6 +27,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.dimension.flare.ui.model.UiList
+import dev.dimension.flare.ui.model.createSampleUser
+import dev.dimension.flare.model.MicroBlogKey
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -81,5 +87,31 @@ class TvListControlsTest {
         pin.performKeyInput { pressKey(Key.DirectionRight) }
         compose.onNodeWithTag("tv-list-edit").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(0, opened); assertEquals(1, pinned); assertEquals(1, edited) }
+    }
+    @Test fun nativeMemberRowsCanStageMultipleChangesWithoutCallingSave() {
+        val a = createSampleUser().copy(key = MicroBlogKey("a", "x.com"))
+        val b = createSampleUser().copy(key = MicroBlogKey("b", "x.com"))
+        val existingOutsideView = MicroBlogKey("untouched", "x.com")
+        val baseline = setOf(b.key, existingOutsideView)
+        var saved = emptyMap<MicroBlogKey, Boolean>()
+        compose.setContent {
+            MaterialTheme {
+                var pending by remember { mutableStateOf<Map<MicroBlogKey, Boolean>>(emptyMap()) }
+                Column {
+                    TvNativeMemberRow(a, false, pending[a.key], true) { pending = toggleNativeListMember(baseline, pending, a.key) }
+                    TvNativeMemberRow(b, true, pending[b.key], true) { pending = toggleNativeListMember(baseline, pending, b.key) }
+                    OutlinedButton(onClick = { saved = pending }, modifier = Modifier.testTag("save-members")) { Text("Save") }
+                }
+            }
+        }
+        val first = compose.onNodeWithTag("tv-member-a")
+        first.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        first.performKeyInput { pressKey(Key.DirectionCenter); pressKey(Key.DirectionDown) }
+        val second = compose.onNodeWithTag("tv-member-b")
+        second.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(emptyMap<MicroBlogKey, Boolean>(), saved) }
+        second.performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithTag("save-members").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(mapOf(a.key to true, b.key to false), saved) }
     }
 }

@@ -8,4 +8,18 @@
     <string name="tv13_unpin_list">Odepnij kartę</string>
     <string name="tv13_edit_list_members">Dodaj / edytuj członków</string>
     <string name="tv13_retry">Ponów</string>
+    <string name="tv13_search_following">Szukaj obserwowanych</string>
+    <string name="tv13_search_public">Szukaj na X</string>
+    <string name="tv13_show_following">Obserwowani</string>
+    <string name="tv13_members_pending">Dodaj: %1$d · Usuń: %2$d</string>
+    <string name="tv13_saving_members">Zapisywanie…</string>
+    <string name="tv13_confirm_members">Zatwierdź zmiany</string>
+    <string name="tv13_member_check_error">Nie udało się sprawdzić członków · Ponów</string>
+    <string name="tv13_checking_members">Sprawdzanie członków listy…</string>
+    <string name="tv13_members_failed">Nie potwierdzono %1$d zmian: %2$s</string>
+    <string name="tv13_member_will_add">Do dodania ✓</string>
+    <string name="tv13_member_will_remove">Do usunięcia</string>
+    <string name="tv13_member_existing">Już na liście ✓</string>
+    <string name="tv13_member_select">Zaznacz</string>
+    <string name="tv13_scanning_followed">Przeszukiwanie obserwowanych (wczytano %1$d)</string>
 </resources>

@@ -41,6 +41,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -97,6 +98,24 @@ class ListMemberHandlerTest : RobolectricTest() {
         db.close()
         stopKoin()
     }
+
+    @Test
+    fun nativeBatchReadsCurrentMembershipAndReportsFailedWrite() =
+        runTest {
+            val one = createUiProfile(MicroBlogKey("one", accountKey.host))
+            val two = createUiProfile(MicroBlogKey("two", accountKey.host))
+            fakeLoader.setMembers("batch-list", listOf(one))
+            assertEquals(setOf(one.key), handler.readMemberKeys("batch-list"))
+            fakeLoader.nextAddMemberResult = two
+            fakeLoader.shouldFail = true
+            assertFailsWith<RuntimeException> { handler.setMemberChecked("batch-list", two.key, true) }
+            assertEquals(setOf(one.key), handler.readMemberKeys("batch-list"))
+            fakeLoader.shouldFail = false
+            handler.setMemberChecked("batch-list", two.key, true)
+            assertEquals(setOf(one.key, two.key), handler.readMemberKeys("batch-list"))
+            handler.setMemberChecked("batch-list", two.key, false)
+            assertEquals(setOf(one.key), handler.readMemberKeys("batch-list"))
+        }
 
     @Test
     fun aNewEmptyListCompletesWithoutCacheRows() =

@@ -63,6 +63,10 @@ internal fun EditListMemberScreen(
     onBack: () -> Unit,
 ) {
     val tv = LocalTvNavigation.current
+    if (tv && accountType is AccountType.Specific) {
+        TvNativeListMembersScreen(accountType, listId, onBack)
+        return
+    }
     val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val state by producePresenter {
         presenter(accountType, listId)

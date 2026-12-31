@@ -59,7 +59,7 @@ internal class XQTListMemberLoader(
         listId: String,
         userKey: MicroBlogKey,
     ): UiProfile {
-        service.addMember(
+        val response = service.addMember(
             request =
                 AddMemberRequest(
                     variables =
@@ -69,6 +69,9 @@ internal class XQTListMemberLoader(
                         ),
                 ),
         )
+        check(response.isSuccessful && response.body()?.data?.list != null) {
+            "X did not confirm adding the member (HTTP ${response.code})"
+        }
         return service
             .userById(userKey.id)
             .body()
@@ -88,7 +91,7 @@ internal class XQTListMemberLoader(
         listId: String,
         userKey: MicroBlogKey,
     ) {
-        service.removeMember(
+        val response = service.removeMember(
             request =
                 RemoveMemberRequest(
                     variables =
@@ -98,6 +101,9 @@ internal class XQTListMemberLoader(
                         ),
                 ),
         )
+        check(response.isSuccessful && response.body()?.data?.list != null) {
+            "X did not confirm removing the member (HTTP ${response.code})"
+        }
     }
 
     override suspend fun loadUserLists(
