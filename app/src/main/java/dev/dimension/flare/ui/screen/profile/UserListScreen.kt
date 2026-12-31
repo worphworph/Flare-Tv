@@ -263,7 +263,7 @@ private fun TvFollowingList(
                 if (append !is LoadState.NotLoading || !append.endOfPaginationReached) {
                     Text(stringResource(R.string.tv_following_search_scanning, count), style = MaterialTheme.typography.bodySmall)
                 }
-                if (append is LoadState.Error) TextButton(onClick = { success?.retry() }) { Text(stringResource(R.string.tv_following_retry)) }
+                if (append is LoadState.Error) TextButton(onClick = { success.retry() }) { Text(stringResource(R.string.tv_following_retry)) }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(matches, key = { it.key.toString() }) { user ->
                         AccountItem(userState = UiState.Success(user), onClick = onUserClick, toLogin = {})
