@@ -114,4 +114,13 @@ class TvListControlsTest {
         compose.onNodeWithTag("save-members").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(mapOf(a.key to true, b.key to false), saved) }
     }
+    @Test fun followedBadgeIsIndependentOfListMembership() {
+        val profile = createSampleUser().copy(key = MicroBlogKey("followed", "x.com"))
+        compose.setContent {
+            MaterialTheme {
+                TvNativeMemberRow(profile, existing = false, pending = null, enabled = true, followedOnX = true, onToggle = {})
+            }
+        }
+        compose.onNodeWithTag("tv-member-followed", useUnmergedTree = true).assertExists()
+    }
 }

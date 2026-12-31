@@ -101,6 +101,12 @@ internal fun TvNativeListMembersScreen(accountType: AccountType.Specific, listId
     val followed = following.listState as? PagingState.Success<UiProfile>
     val count = followed?.itemCount ?: 0
     val append = followed?.appendState
+    // UiProfile has no account-relative follow flag; the X profile mapper
+    // discards relationship metadata from People search. Use only positive
+    // matches to already-present following pages, never trigger pagination here.
+    val knownFollowing = remember(followed, count) {
+        (0 until count).mapNotNull { followed?.peek(it)?.key }.toSet()
+    }
     LaunchedEffect(query, count, append, external) {
         if (!external && query.isNotBlank() && followed != null && count > 0 &&
             append is LoadState.NotLoading && !append.endOfPaginationReached
@@ -219,7 +225,7 @@ internal fun TvNativeListMembersScreen(accountType: AccountType.Specific, listId
                         errorContent = { Text(stringResource(R.string.edit_list_member_search_error)) },
                         key = { it.first.key.toString() }) { _, _, user ->
                         val profile = user.first
-                        TvNativeMemberRow(profile, profile.key in base.orEmpty(), pending[profile.key], enabled) { toggle(profile) }
+                        TvNativeMemberRow(profile, profile.key in base.orEmpty(), pending[profile.key], enabled, followedOnX = profile.key in knownFollowing) { toggle(profile) }
                     }
                 } else if (query.isNotBlank()) {
                     items(matches, key = { it.key.toString() }) { profile ->
@@ -253,6 +259,7 @@ internal fun TvNativeMemberRow(
     existing: Boolean,
     pending: Boolean?,
     enabled: Boolean,
+    followedOnX: Boolean = false,
     onToggle: () -> Unit,
 ) {
     val member = pending ?: existing
@@ -260,7 +267,15 @@ internal fun TvNativeMemberRow(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(profile.name.innerText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(profile.handle.display, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(profile.handle.display, style = MaterialTheme.typography.bodySmall)
+                    if (followedOnX) Text(
+                        stringResource(R.string.tv13_followed_badge),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("tv-member-followed"),
+                    )
+                }
             }
             FAIcon(
                 imageVector = if (pending == false) FontAwesomeIcons.Solid.Trash
