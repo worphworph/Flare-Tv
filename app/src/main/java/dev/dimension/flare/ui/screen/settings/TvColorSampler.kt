@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,10 +80,13 @@ internal fun TvColorSampler(initial: Color, onColor: (Color) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TvColorSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    val sliderState = rememberSliderState(value = value.coerceIn(range), trackRange = range)
+    LaunchedEffect(value) { if (sliderState.value != value) sliderState.value = value.coerceIn(range) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(0.32f), style = MaterialTheme.typography.bodySmall)
-        Slider(value = value.coerceIn(range), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(0.68f).semantics { contentDescription = label })
+        Slider(state = sliderState, onValueChange = { sliderState.value = it; onChange(it) }, onValueChangeFinished = { onChange(sliderState.value) }, modifier = Modifier.weight(0.68f).semantics { contentDescription = label })
     }
 }
