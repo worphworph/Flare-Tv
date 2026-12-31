@@ -484,4 +484,6 @@
     <string name="weibo_private_following_title">Prywatne obserwowanie</string>
     <string name="visibility_friends">Krąg znajomych</string>
     <string name="visibility_self">Tylko ja</string>
+    <string name="tv_post_media">Multimedia</string>
+    <string name="tv_post_links">Linki</string>
 </resources>

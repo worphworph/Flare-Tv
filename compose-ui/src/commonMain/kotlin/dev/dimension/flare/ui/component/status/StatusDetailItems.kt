@@ -1,5 +1,6 @@
 package dev.dimension.flare.ui.component.status
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
+import dev.dimension.flare.ui.component.platform.PlatformText
+import dev.dimension.flare.ui.render.RenderContent
+import dev.dimension.flare.ui.render.RenderRun
+import dev.dimension.flare.ui.model.UiTimelineV2
+import dev.dimension.flare.ui.route.DeeplinkRoute
 import androidx.compose.ui.unit.dp
 import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
@@ -193,13 +201,60 @@ private fun StatusDetailTabs(state: StatusContextPresenter.State) {
 public val LocalTvPinnedDetailActions: androidx.compose.runtime.ProvidableCompositionLocal<Boolean> =
     staticCompositionLocalOf { false }
 
+public val LocalTvTextOnlyDetail: androidx.compose.runtime.ProvidableCompositionLocal<Boolean> =
+    staticCompositionLocalOf { false }
+
+public data class TvPostLink(val label: String, val url: String)
+
+/** Use URLs from the already parsed text, not text matching or an external fetch. */
+public fun tvPostLinks(post: UiTimelineV2.Post): List<TvPostLink> {
+    val text = listOfNotNull(post.content.original, post.content.translation)
+    return (text.flatMap { rich ->
+        rich.renderRuns.filterIsInstance<RenderContent.Text>().flatMap { block ->
+            block.runs.filterIsInstance<RenderRun.Text>().mapNotNull { run ->
+                run.style.link?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) || DeeplinkRoute.isDeeplink(it) }
+                    ?.let { TvPostLink(run.text.ifBlank { it }, it) }
+            }
+        }
+    } + listOfNotNull(post.card?.let { card -> card.url.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) || DeeplinkRoute.isDeeplink(it) }?.let { TvPostLink(card.title.ifBlank { it }, it) } })).distinctBy { it.url }
+}
+
 @Composable
 public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: Modifier = Modifier) {
     val current = when (val value = state.current) {
         is UiState.Success -> value.data.asTimelinePostItem()?.displayPost
         else -> null
     } ?: return
-    if (current.hasVisiblePostActions(LocalTimelineAppearance.current, isDetail = true)) {
-        StatusActions(current.actions, modifier = modifier.fillMaxWidth())
+    val appearance = LocalTimelineAppearance.current
+    val allowed = current.contentWarning?.original?.isEmpty != false || appearance.expandContentWarning
+    val links = remember(current.content, current.card, allowed) { if (allowed) tvPostLinks(current) else emptyList() }
+    val mediaIndex = if (allowed && appearance.showMedia && (!current.sensitive || appearance.showSensitiveContent))
+        current.images.indexOfFirst { it !is dev.dimension.flare.ui.model.UiMedia.Image || !it.sensitive || appearance.showSensitiveContent } else -1
+    val uri = LocalUriHandler.current
+    var expanded by remember(current.statusKey) { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        if (mediaIndex >= 0 || links.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (mediaIndex >= 0) {
+                    PlatformTextButton(onClick = { current.openMedia(mediaIndex, uri::openUri) }, modifier = Modifier.testTag("tv-post-media")) {
+                        PlatformText(composeString(ComposeUiString.tv_post_media))
+                    }
+                }
+                if (links.isNotEmpty()) {
+                    Box {
+                        PlatformTextButton(onClick = { expanded = true }, modifier = Modifier.testTag("tv-post-links")) {
+                            PlatformText(composeString(ComposeUiString.tv_post_links) + " (" + links.size + ")")
+                        }
+                        PlatformDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                            links.forEach { link ->
+                                PlatformDropdownMenuItem(text = { PlatformText(link.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                    onClick = { expanded = false; uri.openUri(link.url) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (current.hasVisiblePostActions(appearance, isDetail = true)) StatusActions(current.actions, modifier = Modifier.fillMaxWidth())
     }
 }

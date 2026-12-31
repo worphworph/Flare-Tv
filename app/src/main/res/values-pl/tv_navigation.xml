@@ -2,4 +2,11 @@
     <string name="tv_profile">Profil</string>
     <string name="tv_more">Więcej</string>
     <string name="tv_choose_account">Wybierz konto</string>
+    <string name="tv_alerts">Alerty</string>
+    <string name="tv_settings_appearance">Wygląd i zachowanie</string>
+    <string name="tv_settings_services">Konta i usługi</string>
+    <string name="tv_settings_diagnostics">Diagnostyka</string>
+    <string name="tv_color_hue">Barwa</string>
+    <string name="tv_color_saturation">Nasycenie</string>
+    <string name="tv_color_brightness">Jasność</string>
 </resources>

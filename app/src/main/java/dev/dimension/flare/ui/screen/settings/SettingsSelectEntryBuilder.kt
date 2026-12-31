@@ -13,9 +13,10 @@ import kotlin.time.Clock
 internal fun EntryProviderScope<NavKey>.settingsSelectEntryBuilder(
     navigate: (Route) -> Unit,
     onBack: () -> Unit,
+    tv: Boolean = false,
 ) {
     entry<Route.Settings.Main>(
-        metadata =
+        metadata = if (tv) emptyMap() else
             ListDetailSceneStrategy.listPane(
                 sceneKey = "Settings",
                 detailPlaceholder = {

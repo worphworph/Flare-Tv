@@ -97,15 +97,17 @@ public fun LazyStaggeredGridScope.status(
                     if (focusKey != null) navigation?.register(focusKey, requester)
                     onDispose { if (focusKey != null) navigation?.unregister(focusKey, requester) }
                 }
-                val itemModifier = (item?.let { Modifier.testTag("timeline-item:${it.stableItemKey}") } ?: Modifier)
-                    .then(if (navigation != null && focusKey != null) Modifier.onPreviewKeyEvent { event ->
-                        navigation.handleKey(focusKey, event.key, event.type)
-                    } else Modifier)
                 val tvPost = if (navigation != null && mode != TimelineDisplayMode.Gallery) {
                     item?.asTimelinePostItem()?.takeIf { it.presentation.notificationKey == null }
                 } else null
+                val splitTvPost = tvPost != null && detailStatusKey == null
+                val itemModifier = (item?.let { Modifier.testTag("timeline-item:${it.stableItemKey}") } ?: Modifier)
+                    .then(if (navigation != null && focusKey != null && !splitTvPost) Modifier.onPreviewKeyEvent { event ->
+                        navigation.handleKey(focusKey, event.key, event.type)
+                    } else Modifier)
                 if (tvPost != null) {
-                    TvTimelineCard(tvPost, requester, itemModifier)
+                    if (splitTvPost) TvSplitTimelineCard(tvPost, requester, itemModifier)
+                    else TvTimelineCard(tvPost, requester, itemModifier)
                 } else if (mode == TimelineDisplayMode.Gallery && item?.isPaginationGap != true) {
                     GalleryTimelineItem(item = item, modifier = itemModifier, placeholderVariant = index)
                 } else {

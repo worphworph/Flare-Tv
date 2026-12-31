@@ -2,6 +2,13 @@ package dev.dimension.flare.ui.screen.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalUriHandler
+import dev.dimension.flare.ui.component.LocalTvNavigation
+import dev.dimension.flare.ui.model.ClickContext
+import dev.dimension.flare.ui.model.ClickEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,6 +97,8 @@ import moe.tlaster.precompose.molecule.producePresenter
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DiscoverScreen(onAskAiClick: (String?) -> Unit) {
+    val tv = LocalTvNavigation.current
+    val uriHandler = LocalUriHandler.current
     val state by producePresenter("discover") { discoverPresenter() }
     val lazyListState = rememberLazyStaggeredGridState()
     val isBigScreen = isBigScreen()
@@ -137,6 +146,7 @@ internal fun DiscoverScreen(onAskAiClick: (String?) -> Unit) {
                         state.commitSearch(it)
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    tvFocusOnEntry = true,
                     trailingIcon =
                         if (!isBigScreen && (state.selectedAccount != null || state.canSwitchAccount)) {
                             {
@@ -322,15 +332,16 @@ internal fun DiscoverScreen(onAskAiClick: (String?) -> Unit) {
                                                 }
                                             },
                                         ) { item ->
-                                            AdaptiveOutlinedCard(
-                                                modifier =
-                                                    Modifier
-                                                        .width(256.dp),
-                                            ) {
-                                                CommonStatusHeaderComponent(
-                                                    modifier = Modifier.padding(8.dp),
-                                                    data = item,
-                                                )
+                                            var focused by remember(item.key) { mutableStateOf(false) }
+                                            val tvCard = if (tv) Modifier.onFocusChanged { focused = it.isFocused }
+                                                .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(12.dp))
+                                                .clickable(enabled = item.clickEvent != ClickEvent.Noop) {
+                                                    item.onClicked(ClickContext(launcher = uriHandler::openUri))
+                                                } else Modifier
+                                            AdaptiveOutlinedCard(modifier = Modifier.width(256.dp).then(tvCard)) {
+                                                if (tv) CommonStatusHeaderComponent(
+                                                    modifier = Modifier.padding(8.dp), data = item, onUserClick = null,
+                                                ) else CommonStatusHeaderComponent(modifier = Modifier.padding(8.dp), data = item)
                                             }
                                         }
                                     }
@@ -376,9 +387,12 @@ internal fun DiscoverScreen(onAskAiClick: (String?) -> Unit) {
                                             itemCount,
                                         ) {
                                             val hashtag = get(it)
+                                            var focused by remember(hashtag?.hashtag) { mutableStateOf(false) }
                                             AdaptiveOutlinedCard(
                                                 modifier =
                                                     Modifier
+                                                        .then(if (tv) Modifier.onFocusChanged { focused = it.isFocused }
+                                                            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(12.dp)) else Modifier)
                                                         .clickable(enabled = state.canSearch && hashtag != null) {
                                                             hashtag?.searchContent?.let { query ->
                                                                 state.commitSearch(query)

@@ -19,6 +19,11 @@ internal class AppUriHandler(
             onFailure()
             return
         }
+        val host = target.host?.lowercase().orEmpty()
+        val youtube = host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")
+        if (isWebLink && youtube && context.packageManager.hasSystemFeature("android.software.leanback") &&
+            tryOpen { fallback.openUri(target.toString()) }
+        ) return
         if (inAppBrowser && isWebLink && tryOpen { CustomTabsIntent.Builder().build().launchUrl(context, target) }) {
             return
         }

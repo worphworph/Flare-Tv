@@ -6,10 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -18,8 +15,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -157,42 +152,29 @@ public fun LazyStatusVerticalStaggeredGrid(
     DisposableEffect(tvNavigation) { onDispose { tvNavigation.cancelHold() } }
     val readingFocus = remember { FocusRequester() }
     val readingTargets = remember { TvReadingTargets(readingFocus) }
-    var readingJob by remember { mutableStateOf<Job?>(null) }
+    val readingScroll = remember(state, playbackScope) { TvReadingScroll(state, playbackScope) }
+    DisposableEffect(readingScroll) { onDispose { readingScroll.cancel() } }
     var readingFocused by remember { mutableStateOf(false) }
-    var pendingReading by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(tv, tvReadingScroll) {
         if (tv && tvReadingScroll) runCatching { readingFocus.requestFocus() }
     }
     val readingModifier = if (tv && tvReadingScroll) Modifier
         .focusRequester(readingFocus)
-        .onFocusChanged { readingFocused = it.isFocused }
+        .onFocusChanged { readingFocused = it.isFocused; if (!readingFocused) readingScroll.cancel() }
         .onPreviewKeyEvent { event ->
             val down = event.key == Key.DirectionDown
             if (!readingFocused || (event.key != Key.DirectionUp && !down)) false
             else {
                 val canScroll = if (down) state.canScrollForward else state.canScrollBackward
-                if (event.type == KeyEventType.KeyDown && down && readingTargets.focusVisibleMedia()) {
+                if (readingScroll.isHeld || event.type == KeyEventType.KeyUp) {
+                    readingScroll.handle(event.key, event.type)
+                } else if (event.type == KeyEventType.KeyDown && down && readingTargets.focusVisibleMedia()) {
                     true
                 } else if (!canScroll) {
                     if (down && event.type == KeyEventType.KeyDown && tvReadingNextFocus != null) {
                         runCatching { tvReadingNextFocus.requestFocus() }.getOrDefault(false)
                     } else false
-                } else {
-                    if (event.type == KeyEventType.KeyDown) {
-                        val direction = if (down) 1 else -1
-                        if (readingJob?.isActive == true) pendingReading = direction
-                        else readingJob = playbackScope.launch {
-                            var next: Int? = direction
-                            while (next != null && readingFocused) {
-                                pendingReading = null
-                                val height = state.layoutInfo.viewportSize.height.coerceAtLeast(1)
-                                state.animateScrollBy(height * 0.28f * next, tween(220, easing = FastOutSlowInEasing))
-                                next = pendingReading
-                            }
-                        }
-                    }
-                    true
-                }
+                } else readingScroll.handle(event.key, event.type)
             }
         }
         .focusable() else Modifier

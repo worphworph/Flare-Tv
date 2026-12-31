@@ -187,9 +187,12 @@ public fun CommonStatusComponent(
         val replyToHandle = item.replyToHandle?.takeIf { showReplyTo }
         val translationDisplayed = item.translationDisplayState == TranslationDisplayState.Translated
         val showOriginal = appearanceSettings.aiConfig.showOriginalWithTranslation
+        val textOnly = isDetail && LocalTvTextOnlyDetail.current
         val visibleContent =
-            remember(item.content, translationDisplayed, showOriginal) {
-                item.content.visiblePostText(translationDisplayed, showOriginal)
+            remember(item.content, translationDisplayed, showOriginal, textOnly) {
+                item.content.visiblePostText(translationDisplayed, showOriginal).map { text ->
+                    if (textOnly) text.copy(renderRuns = text.renderRuns.filterNot { it is RenderContent.BlockImage }.toImmutableList()) else text
+                }
             }
         val visibleContentWarning =
             remember(item.contentWarning, translationDisplayed, showOriginal) {
@@ -211,8 +214,8 @@ public fun CommonStatusComponent(
             }
         val hasBodyAfterReply = hasBodyContent || translationBar != null || showsDetailTldr
         val hasPreMediaBody = replyToHandle != null || hasBodyAfterReply
-        val showsImages = item.images.isNotEmpty() && showMedia
-        val showsCard = item.card != null && appearanceSettings.showLinkPreview && item.images.isEmpty() && quotes.isEmpty()
+        val showsImages = item.images.isNotEmpty() && showMedia && !textOnly
+        val showsCard = !textOnly && item.card != null && appearanceSettings.showLinkPreview && item.images.isEmpty() && quotes.isEmpty()
         val showsQuotes = quotes.isNotEmpty() && !isQuote
         val visibleReplyPreview = replyPreview?.takeIf { showsBody && !isQuote && !isGalleryFallback }
         val quoteAttachmentShape = if (isQuote) LocalStatusQuoteAttachmentShape.current else null

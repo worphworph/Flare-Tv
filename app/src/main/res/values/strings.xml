@@ -1183,4 +1183,11 @@
     <string name="notification_empty_like_title">No Likes Yet</string>
     <string name="notification_empty_like_subtitle">Likes and reactions to your posts will appear here.</string>
     <string name="notification_empty_refresh">Refresh</string>
+    <string name="tv_alerts">Alerts</string>
+    <string name="tv_settings_appearance">Appearance and behavior</string>
+    <string name="tv_settings_services">Accounts and services</string>
+    <string name="tv_settings_diagnostics">Diagnostics</string>
+    <string name="tv_color_hue">Hue</string>
+    <string name="tv_color_saturation">Saturation</string>
+    <string name="tv_color_brightness">Brightness</string>
 </resources>

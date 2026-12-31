@@ -373,7 +373,7 @@ internal fun HomeScreen(afterInit: () -> Unit) {
                                     }
                                 }
                                 if (tabs.contains(HomeTabsPresenter.State.HomeTabs.Notifications)) {
-                                    tvRailItem(currentBackStackKey is Route.Notification, R.string.home_tab_notifications_title, FontAwesomeIcons.Solid.Bell, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Notification }) {
+                                    tvRailItem(currentBackStackKey is Route.Notification, R.string.tv_alerts, FontAwesomeIcons.Solid.Bell, focus = tvRailFocus.takeIf { currentBackStackKey is Route.Notification }) {
                                         state.navigate(Route.Notification)
                                     }
                                 }

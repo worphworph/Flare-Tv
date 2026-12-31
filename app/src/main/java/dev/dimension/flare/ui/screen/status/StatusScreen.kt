@@ -53,6 +53,7 @@ import dev.dimension.flare.ui.component.adaptive.SplitPaneMode
 import dev.dimension.flare.ui.component.platform.isCompatScreen
 import dev.dimension.flare.ui.component.status.LazyStatusVerticalStaggeredGrid
 import dev.dimension.flare.ui.component.status.LocalTvPinnedDetailActions
+import dev.dimension.flare.ui.component.status.LocalTvTextOnlyDetail
 import dev.dimension.flare.ui.component.status.TvPinnedDetailActions
 import dev.dimension.flare.ui.component.status.StatusDetailControls
 import dev.dimension.flare.ui.component.status.statusDetail
@@ -177,7 +178,7 @@ internal fun StatusDetailScreenContent(
                 if (tv) {
                     Column(Modifier.fillMaxSize().padding(padding).testTag("tv-detail-primary")) {
                         val actionsFocus = remember { FocusRequester() }
-                        CompositionLocalProvider(LocalTvPinnedDetailActions provides true) {
+                        CompositionLocalProvider(LocalTvPinnedDetailActions provides true, LocalTvTextOnlyDetail provides true) {
                             LazyStatusVerticalStaggeredGrid(
                                 columns = StaggeredGridCells.Fixed(1),
                                 tvReadingScroll = true,

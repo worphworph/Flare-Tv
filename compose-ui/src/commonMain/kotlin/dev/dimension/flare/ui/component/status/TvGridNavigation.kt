@@ -35,6 +35,13 @@ public object TvLanePolicy {
     public fun compactCardHeight(single: Boolean): Int = if (single) 174 else 220
 
     // Bound the reserved viewport, never the actual image/video which is fitted.
+    public fun mediaColumnFraction(ratio: Float): Float = when {
+        !ratio.isFinite() || ratio <= 0f -> 0.40f
+        ratio < 0.85f -> 0.30f
+        ratio <= 1.2f -> 0.40f
+        else -> 0.55f
+    }
+
     public fun previewAspectRatio(ratio: Float): Float =
         if (ratio.isFinite() && ratio > 0f) ratio.coerceIn(0.75f, 2.4f) else 16f / 9f
 

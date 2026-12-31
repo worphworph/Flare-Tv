@@ -73,6 +73,10 @@ import dev.dimension.flare.ui.model.createSampleUser
 import dev.dimension.flare.ui.presenter.status.StatusContextPresenter
 import dev.dimension.flare.ui.render.toUi
 import dev.dimension.flare.ui.render.toUiPlainText
+import dev.dimension.flare.ui.render.uiRichTextOf
+import dev.dimension.flare.ui.render.RenderContent
+import dev.dimension.flare.ui.render.RenderRun
+import dev.dimension.flare.ui.render.RenderTextStyle
 import dev.dimension.flare.ui.theme.FlareTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -157,6 +161,27 @@ class StatusDetailScreenContentTest {
         compose.waitForIdle()
         compose.onNodeWithTag("tv-detail-controls").assertIsDisplayed()
         filter().assertIsDisplayed()
+    }
+
+    @Test
+    fun tvLinksArePickableAndDuplicateUrlsAreGrouped() {
+        val url = "https://www.youtube.com/watch?v=sample"
+        val root = post("xQt", "x.com", "tv-links", "Test", "Linked post").copy(
+            content = UiTranslatableText(uiRichTextOf(listOf(RenderContent.Text(persistentListOf(
+                RenderRun.Text("Video", RenderTextStyle(link = url)),
+                RenderRun.Text("Again", RenderTextStyle(link = url)),
+                RenderRun.Text("Profile", RenderTextStyle(link = "https://x.com/example")),
+            ))))),
+        )
+        show(
+            root = root, primaryTab = UiStrings.Replies, secondaryTab = UiStrings.Quotes,
+            filterOptions = listOf(UiStrings.Relevance),
+            contents = mapOf(UiStrings.Relevance to page(root, "replies", "Reply", "Another reply")),
+            size = DpSize(1200.dp, 675.dp), tv = true,
+        )
+        compose.onNodeWithTag("tv-post-links").assertIsDisplayed().performClick()
+        compose.onNode(hasText("Video") and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        compose.onNode(hasText("Profile") and hasAnyAncestor(isPopup())).assertIsDisplayed()
     }
 
     @Test

@@ -3,6 +3,8 @@ package dev.dimension.flare.tv
 import dev.dimension.flare.ui.component.status.TvLaneItem
 import dev.dimension.flare.ui.component.status.TvLanePolicy
 import dev.dimension.flare.ui.component.status.TvVideoDuration
+import dev.dimension.flare.ui.component.status.TvPostZone
+import dev.dimension.flare.ui.component.status.tvPostZoneAfterHorizontal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,6 +62,22 @@ class TvNavigationPolicyTest {
         assertEquals(12.75f, TvLanePolicy.pixelsPerFrame(900, 16_666_667L), 0.05f)
         assertEquals(25.5f, TvLanePolicy.pixelsPerFrame(900, 33_333_334L), 0.05f)
         assertEquals(53.55f, TvLanePolicy.pixelsPerFrame(900, 200_000_000L), 0.05f)
+    }
+
+    @Test fun splitZonesKeepVerticalNavigationIndependentOfMedia() {
+        assertEquals(TvPostZone.Text, tvPostZoneAfterHorizontal(TvPostZone.Whole, false, true))
+        assertEquals(TvPostZone.Media, tvPostZoneAfterHorizontal(TvPostZone.Whole, true, true))
+        assertEquals(TvPostZone.Text, tvPostZoneAfterHorizontal(TvPostZone.Media, false, true))
+        assertEquals(TvPostZone.Media, tvPostZoneAfterHorizontal(TvPostZone.Text, true, true))
+        assertNull(tvPostZoneAfterHorizontal(TvPostZone.Text, false, true))
+        assertNull(tvPostZoneAfterHorizontal(TvPostZone.Whole, true, false))
+    }
+
+    @Test fun horizontalPreviewUsesAspectDependentColumnWidths() {
+        assertEquals(0.30f, TvLanePolicy.mediaColumnFraction(9f / 16f), 0.001f)
+        assertEquals(0.40f, TvLanePolicy.mediaColumnFraction(1f), 0.001f)
+        assertEquals(0.55f, TvLanePolicy.mediaColumnFraction(16f / 9f), 0.001f)
+        assertEquals(0.40f, TvLanePolicy.mediaColumnFraction(Float.NaN), 0.001f)
     }
 
     @Test fun previewViewportPreservesValidRatiosAndBoundsExtremeContainers() {

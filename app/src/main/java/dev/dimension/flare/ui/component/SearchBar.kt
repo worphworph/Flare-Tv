@@ -5,6 +5,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -195,6 +202,7 @@ internal fun SearchBar(
     accountType: AccountType? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     historyFloatingActionButton: @Composable (() -> Unit)? = null,
+    tvFocusOnEntry: Boolean = false,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val uriHandler = LocalUriHandler.current
@@ -262,6 +270,7 @@ internal fun SearchBar(
         modifier = modifier,
         trailingIcon = trailingIcon,
         historyFloatingActionButton = historyFloatingActionButton,
+        tvFocusOnEntry = tvFocusOnEntry,
     )
 }
 
@@ -278,7 +287,14 @@ private fun SearchContent(
     modifier: Modifier = Modifier,
     trailingIcon: @Composable (() -> Unit)? = null,
     historyFloatingActionButton: @Composable (() -> Unit)? = null,
+    tvFocusOnEntry: Boolean = false,
 ) {
+    val tv = LocalTvNavigation.current
+    val searchFocus = remember { FocusRequester() }
+    val searchScope = rememberCoroutineScope()
+    LaunchedEffect(tv, tvFocusOnEntry) {
+        if (tv && tvFocusOnEntry) { withFrameNanos { }; runCatching { searchFocus.requestFocus() } }
+    }
     val queryTextState = state.queryTextState
     val trimmedQuery = normalizeSearchQuery(queryTextState.text)
     val useDocked = shouldUseDockedSearchBar(isCompactScreen = isCompatScreen())
@@ -342,6 +358,19 @@ private fun SearchContent(
                     .padding(horizontal = screenHorizontalPadding, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
+            if (tv) {
+                // Preserve the Material anchor geometry, but never let a focus event expand it.
+                androidx.compose.material3.SearchBar(
+                    state = searchBarState,
+                    inputField = {
+                        TvSearchEntry(trimmedQuery, canSearch, searchFocus,
+                            onOpen = { searchScope.launch { searchBarState.animateToExpanded() } },
+                            trailing = resolvedTrailingIcon)
+                    },
+                    modifier = Modifier.widthIn(max = DockedSearchBarMaxWidth).fillMaxWidth()
+                        .onSizeChanged { collapsedWidthPx = it.width },
+                )
+            } else {
             androidx.compose.material3.SearchBar(
                 state = searchBarState,
                 inputField = inputField,
@@ -355,6 +384,7 @@ private fun SearchContent(
                             }
                         },
             )
+            }
         }
         ExpandedDockedSearchBar(
             state = searchBarState,
@@ -402,6 +432,32 @@ private fun SearchContent(
                 historyFloatingActionButton = historyFloatingActionButton,
             )
         }
+    }
+}
+
+@Composable
+internal fun TvSearchEntry(
+    query: String,
+    enabled: Boolean,
+    focus: FocusRequester,
+    onOpen: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+            .focusRequester(focus).onFocusChanged { focused = it.isFocused }
+            .testTag("tv-search-entry").clickable(enabled = enabled, onClick = onOpen)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FAIcon(FontAwesomeIcons.Solid.MagnifyingGlass, null)
+        Text(query.ifBlank { stringResource(R.string.discover_search_placeholder) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        trailing?.invoke()
     }
 }
 

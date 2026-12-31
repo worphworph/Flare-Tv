@@ -103,6 +103,15 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    if (LocalTvNavigation.current) {
+        TvSettingsOverview(
+            toAccounts, toTabSettings, toProxy, toPlugins,
+            toAppearanceTheme, toAppearanceLayout, toAppearanceDisplay, toAppearanceMedia,
+            toBehavior, toStorage, toAbout, toColorSpace, toLocalFilter, toAiConfig,
+            toTranslationConfig, onBack,
+        )
+        return
+    }
     val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     FlareScaffold(
         topBar = {

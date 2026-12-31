@@ -28,6 +28,7 @@ import dev.dimension.flare.R
 import dev.dimension.flare.data.model.appearance.AppearanceKeys
 import dev.dimension.flare.data.repository.SettingsRepository
 import dev.dimension.flare.ui.component.LocalGlobalAppearance
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -41,10 +42,7 @@ internal fun ColorPickerDialog(onBack: () -> Unit) {
     val state by producePresenter {
         presenter(initialColor = globalAppearance.colorSeed)
     }
-    val controller = rememberColorPickerController()
-    LaunchedEffect(Unit) {
-        controller.selectByColor(Color(globalAppearance.colorSeed), fromUser = true)
-    }
+    val tv = LocalTvNavigation.current
 
     AlertDialog(
         onDismissRequest = onBack,
@@ -59,6 +57,13 @@ internal fun ColorPickerDialog(onBack: () -> Unit) {
             }
         },
         text = {
+            if (tv) {
+                TvColorSampler(Color(globalAppearance.colorSeed), onColor = state::setColor)
+            } else {
+            val controller = rememberColorPickerController()
+            LaunchedEffect(Unit) {
+                controller.selectByColor(Color(globalAppearance.colorSeed), fromUser = true)
+            }
             Column(
                 verticalArrangement =
                     androidx.compose.foundation.layout.Arrangement
@@ -89,6 +94,7 @@ internal fun ColorPickerDialog(onBack: () -> Unit) {
                             .clip(RoundedCornerShape(6.dp)),
                     controller = controller,
                 )
+            }
             }
         },
         title = {

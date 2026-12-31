@@ -22,6 +22,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.DialogSceneStrategy
 import dev.dimension.flare.ui.component.BottomSheetSceneStrategy
 import dev.dimension.flare.ui.component.LocalDisplayCornerRadii
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.platform.isBigScreen
 import dev.dimension.flare.ui.component.rememberDisplayCornerRadii
 import dev.dimension.flare.ui.component.rememberFullScreenDialogSceneStrategy
@@ -77,8 +78,9 @@ internal fun Router(
                 }
             }
         }
+    val tv = LocalTvNavigation.current
     val navEntryProvider =
-        remember {
+        remember(tv) {
             entryProvider<NavKey> {
                 homeEntryBuilder(stableNavigate, stableOnBack, stableOpenDrawer, uriHandler = stableUriHandler)
                 articleEntryBuilder(stableNavigate, stableOnBack)
@@ -92,7 +94,7 @@ internal fun Router(
                 profileEntryBuilder(stableNavigate, stableOnBack)
                 rssEntryBuilder(stableNavigate, stableOnBack)
                 serviceSelectEntryBuilder(stableNavigate, stableOnBack)
-                settingsSelectEntryBuilder(stableNavigate, stableOnBack)
+                settingsSelectEntryBuilder(stableNavigate, stableOnBack, tv)
                 statusEntryBuilder(stableNavigate, stableOnBack)
                 misskeyEntryBuilder(stableNavigate, stableOnBack)
             }
