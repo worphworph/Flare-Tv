@@ -992,7 +992,7 @@ private val LocalScrollToTopRegistry =
 @Composable
 internal fun rememberHomeRefresh(): () -> Unit {
     val registry = LocalScrollToTopRegistry.current
-    return remember(registry) { { registry?.refresh(); Unit } }
+    return remember(registry) { { if (registry != null) registry.refresh() } }
 }
 
 @Composable
