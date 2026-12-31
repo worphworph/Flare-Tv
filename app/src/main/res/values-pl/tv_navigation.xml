@@ -9,4 +9,9 @@
     <string name="tv_color_hue">Barwa</string>
     <string name="tv_color_saturation">Nasycenie</string>
     <string name="tv_color_brightness">Jasność</string>
+    <string name="tv_profile_info">Informacje</string>
+    <string name="tv_following_search">Szukaj obserwowanych kont</string>
+    <string name="tv_following_search_scanning">Wyszukiwanie obserwowanych (%1$d wczytanych)</string>
+    <string name="tv_following_retry">Ponów</string>
+    <string name="tv_paragraph_spacing">Odstęp między akapitami</string>
 </resources>

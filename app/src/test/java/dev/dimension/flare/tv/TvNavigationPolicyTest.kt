@@ -58,6 +58,25 @@ class TvNavigationPolicyTest {
         assertEquals(b, TvLanePolicy.atPivot(listOf(a, b, other), 0, 60, 6, true))
     }
 
+    @Test fun releaseFocusFollowsVisibleCenterNotPreviousClippedCard() {
+        val old = TvLaneItem(1, 0, -160, 300)
+        val center = TvLaneItem(2, 0, 144, 550)
+        val below = TvLaneItem(3, 0, 700, 300)
+        assertEquals(center, TvLanePolicy.releaseTarget(listOf(old, center, below), 0, 0, 900, old.index))
+        assertEquals(center, TvLanePolicy.releaseTarget(listOf(old, center, below), 0, 0, 900, center.index))
+    }
+
+    @Test fun followingSearchMatchesOnlyLocalNameAndHandle() {
+        val sample = dev.dimension.flare.ui.model.createSampleUser()
+        assertTrue(dev.dimension.flare.ui.screen.profile.matchesFollowedAccount(sample, "@SAMPLEUSER"))
+        assertTrue(dev.dimension.flare.ui.screen.profile.matchesFollowedAccount(sample, ""))
+        assertFalse(dev.dimension.flare.ui.screen.profile.matchesFollowedAccount(sample, "unrelated-account"))
+    }
+
+    @Test fun paragraphPreviewCollapsesAuthoredBlankLineStacks() {
+        assertEquals(listOf("One", "Two\nthree"), dev.dimension.flare.ui.component.status.tvPreviewParagraphs("One\r\n\r\n \r\nTwo\nthree"))
+    }
+
     @Test fun scrollSpeedScalesByTimeInsteadOfCardSize() {
         assertEquals(12.75f, TvLanePolicy.pixelsPerFrame(900, 16_666_667L), 0.05f)
         assertEquals(25.5f, TvLanePolicy.pixelsPerFrame(900, 33_333_334L), 0.05f)

@@ -18,6 +18,8 @@ public val LocalTimelineAppearance: ProvidableCompositionLocal<TimelineAppearanc
         error("No TimelineAppearance provided")
     }
 
+public val LocalTvPostParagraphSpacing: ProvidableCompositionLocal<Float> = compositionLocalOf { 0.3f }
+
 public val LocalPostLineSpacing: ProvidableCompositionLocal<PostLineSpacing> = compositionLocalOf { PostLineSpacing.Standard }
 
 public val LocalAppSettings: ProvidableCompositionLocal<AppSettings> =

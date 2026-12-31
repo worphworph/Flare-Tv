@@ -1,6 +1,18 @@
 package dev.dimension.flare.ui.screen.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import dev.dimension.flare.ui.component.AvatarComponent
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -291,6 +303,19 @@ internal fun ProfileScreen(
     val state by producePresenter(key = "${accountType}_$userKey") {
         profilePresenter(userKey = userKey, accountType = accountType)
     }
+    val tv = LocalTvNavigation.current
+    var showTvInfo by remember(accountType, userKey) { mutableStateOf(false) }
+    val infoFocus = remember { FocusRequester() }
+    var tvInfoOpened by remember(accountType, userKey) { mutableStateOf(false) }
+    LaunchedEffect(showTvInfo) {
+        if (showTvInfo) {
+            tvInfoOpened = true
+        } else if (tvInfoOpened) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { infoFocus.requestFocus() }
+            tvInfoOpened = false
+        }
+    }
     val nestedScrollState = rememberNestedScrollViewState()
     var showBlockedProfileContent by remember(accountType, userKey) { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -306,7 +331,7 @@ internal fun ProfileScreen(
         }
     }
     val splitState = rememberSplitPaneState(initialIsSplit = isBigScreen())
-    val isSplit = splitState.mode.isSplit
+    val isSplit = !tv && splitState.mode.isSplit
     val profilePrimaryWidthStrategy = rememberProfilePrimaryWidthStrategy(horizontalPadding = 32.dp)
     val isPlain = LocalTimelineAppearance.current.timelineDisplayMode == TimelineDisplayMode.Plain
     val plainTabs = !isSplit && isPlain
@@ -412,7 +437,7 @@ internal fun ProfileScreen(
                                     ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (!isSplit) {
+                            if (!isSplit && !tv) {
                                 ProfileInsightAction(
                                     profileState = state.state,
                                     onClick = onProfileInsightClick,
@@ -563,6 +588,69 @@ internal fun ProfileScreen(
             }
         }
 
+        if (tv) {
+            RefreshContainer(
+                modifier = Modifier.fillMaxSize(),
+                onRefresh = onRefreshProfile,
+                isRefreshing = isRefreshing,
+                indicatorPadding = scaffoldPadding,
+                content = {
+                    Column(Modifier.fillMaxSize().padding(scaffoldPadding).padding(horizontal = 8.dp)) {
+                        state.state.userState.onSuccess { user ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AvatarComponent(data = user.avatar, size = 40.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(user.name.innerText, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                    Text(user.handle.display, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                }
+                                Text(stringResource(R.string.profile_tab_timeline) + ": " + user.matrices.statusesCountHumanized, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.following_title) + ": " + user.matrices.followsCountHumanized, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.fans_title) + ": " + user.matrices.fansCountHumanized, style = MaterialTheme.typography.bodySmall)
+                                var infoFocused by remember { mutableStateOf(false) }
+                                TextButton(
+                                    onClick = { showTvInfo = true },
+                                    modifier = Modifier.focusRequester(infoFocus).onFocusChanged { infoFocused = it.isFocused }
+                                        .border(2.dp, if (infoFocused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(8.dp)),
+                                ) { Text(stringResource(R.string.tv_profile_info)) }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) { tabAndPagerContent(0.dp) }
+                    }
+                },
+            )
+            if (showTvInfo) {
+                Dialog(onDismissRequest = { showTvInfo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(Modifier.fillMaxWidth(0.74f).fillMaxHeight(0.86f), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxSize().padding(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.tv_profile_info), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                TextButton(onClick = { showTvInfo = false }) { Text(stringResource(android.R.string.ok)) }
+                            }
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                                ProfileHeader(
+                                    state = state.state,
+                                    menu = {
+                                        ProfileInsightAction(profileState = state.state, onClick = onProfileInsightClick)
+                                        ProfileShareAction(profileState = state.state, onClick = onProfileShareClick)
+                                        ProfileMenu(profileState = state.state, modifier = Modifier.padding(8.dp))
+                                    },
+                                    onAvatarClick = {},
+                                    onBannerClick = {},
+                                    isBigScreen = true,
+                                    onFollowListClick = { showTvInfo = false; onFollowListClick(it) },
+                                    onFansListClick = { showTvInfo = false; onFansListClick(it) },
+                                    onEditAccountClick = {
+                                        showTvInfo = false
+                                        state.state.myAccountKey.onSuccess(onEditAccountClick)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         AdaptiveSplitLayout(
             primaryWidthStrategy = profilePrimaryWidthStrategy,
             state = splitState,
@@ -706,6 +794,7 @@ internal fun ProfileScreen(
                 )
             },
         )
+        }
     }
 }
 

@@ -1190,4 +1190,9 @@
     <string name="tv_color_hue">Hue</string>
     <string name="tv_color_saturation">Saturation</string>
     <string name="tv_color_brightness">Brightness</string>
+    <string name="tv_profile_info">Information</string>
+    <string name="tv_following_search">Search followed accounts</string>
+    <string name="tv_following_search_scanning">Searching followed accounts (%1$d loaded)</string>
+    <string name="tv_following_retry">Retry</string>
+    <string name="tv_paragraph_spacing">Paragraph spacing</string>
 </resources>

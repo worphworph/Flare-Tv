@@ -42,6 +42,8 @@ public object AppearanceKeys {
         AppearancePostLineSpacing.serializer(),
     )
 
+    public object PostParagraphSpacing : Global<Float>("app.post_paragraph_spacing", 0.3f, Float.serializer())
+
     public object BottomBarStyle : Global<AppearanceBottomBarStyle>(
         "app.bottom_bar_style",
         AppearanceBottomBarStyle.Classic,
@@ -146,6 +148,7 @@ public object AppearanceKeys {
             FontSizeDiff,
             LineHeightDiff,
             PostLineSpacing,
+            PostParagraphSpacing,
             BottomBarStyle,
             BottomBarBehavior,
             InAppBrowser,

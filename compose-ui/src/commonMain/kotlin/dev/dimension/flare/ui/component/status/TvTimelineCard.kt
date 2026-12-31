@@ -51,6 +51,7 @@ import dev.dimension.flare.ui.component.AvatarComponent
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.LocalPostLineSpacing
+import dev.dimension.flare.ui.component.LocalTvPostParagraphSpacing
 import dev.dimension.flare.ui.component.postLineHeight
 import dev.dimension.flare.ui.component.MediaVideoBadge
 import dev.dimension.flare.ui.component.NetworkImage
@@ -187,7 +188,7 @@ internal fun TvTimelineCard(
             item.presentation.message?.user?.let { user ->
                 PlatformText("↻ " + user.name.innerText, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PlatformText(TvLanePolicy.normalizePreviewText(body), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+            PlatformText(tvPreviewAnnotatedText(body, textStyle.fontSize, LocalTvPostParagraphSpacing.current), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
             if (video != null) {
                 PlatformText("OK: " + playLabel + " · " + postLabel + " (OK…)", color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

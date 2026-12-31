@@ -96,6 +96,8 @@ import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareDividerDefaults
 import dev.dimension.flare.ui.component.HorizontalDivider
 import dev.dimension.flare.ui.component.LocalPostLineSpacing
+import dev.dimension.flare.ui.component.LocalTvPostParagraphSpacing
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.RichText
 import dev.dimension.flare.ui.component.TabIcon
@@ -1457,7 +1459,9 @@ private fun StatusContentComponent(
                 }
             }
         }
-        val nonEmptyContent = visibleContent.filter { !it.isEmpty }
+        val tv = LocalTvNavigation.current
+        val paragraphSpacing = if (tv) LocalTvPostParagraphSpacing.current else null
+        val nonEmptyContent = visibleContent.filter { !it.isEmpty }.map { if (tv) normalizeTvRichParagraphs(it) else it }
         val isBilingualContent = nonEmptyContent.size > 1
         AnimatedVisibility(visible = showsBody) {
             Column(
@@ -1494,12 +1498,14 @@ private fun StatusContentComponent(
                                 color = textColor,
                                 textStyle = textStyle,
                                 postLineSpacing = LocalPostLineSpacing.current,
+                                postParagraphSpacing = paragraphSpacing,
                             )
                         } else {
                             CollapsibleRichText(
                                 text = visibleText,
                                 lineLimit = effectiveMaxLines,
                                 collapseThresholdLines = collapseThresholdLines,
+                                postParagraphSpacing = paragraphSpacing,
                                 color = textColor,
                                 textStyle = textStyle,
                                 onOverflowChanged = { overflows ->
@@ -1548,6 +1554,7 @@ private fun CollapsibleRichText(
     onOverflowChanged: (Boolean) -> Unit,
     color: Color = PlatformContentColor.current,
     textStyle: TextStyle = PlatformTextStyle.current,
+    postParagraphSpacing: Float? = null,
 ) {
     val postLineSpacing = LocalPostLineSpacing.current
     val lineHeight =
@@ -1580,6 +1587,7 @@ private fun CollapsibleRichText(
                 textStyle = textStyle,
                 onTextLayout = { if (singleTextBlock) textLayout = it },
                 postLineSpacing = postLineSpacing,
+                postParagraphSpacing = postParagraphSpacing,
             )
         },
     ) { measurables, constraints ->

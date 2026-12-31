@@ -83,6 +83,7 @@ internal interface AppearanceSettingsUpdater : AppearanceState {
     fun updateFontScale(fontSizeDiff: Float)
 
     fun updatePostLineSpacing(value: PostLineSpacing)
+    fun updatePostParagraphSpacing(value: Float)
 }
 
 @Composable
@@ -121,5 +122,6 @@ internal fun appearancePresenter(): AppearanceSettingsUpdater =
             }
 
             override fun updatePostLineSpacing(value: PostLineSpacing) = settingsRepository.savePostLineSpacing(value)
+            override fun updatePostParagraphSpacing(value: Float) = settingsRepository.savePostParagraphSpacing(value)
         }
     }

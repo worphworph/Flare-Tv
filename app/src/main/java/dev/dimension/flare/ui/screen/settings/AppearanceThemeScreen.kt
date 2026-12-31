@@ -50,6 +50,7 @@ import dev.dimension.flare.ui.component.BackButton
 import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
+import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.model.takeSuccess
@@ -227,6 +228,9 @@ internal fun AppearanceThemeScreen(
             )
             state.appearance.takeSuccess()?.let { appearance ->
                 PostLineSpacingItem(appearance[AppearanceKeys.PostLineSpacing], state::updatePostLineSpacing)
+                if (LocalTvNavigation.current) {
+                    PostParagraphSpacingItem(appearance[AppearanceKeys.PostParagraphSpacing], state::updatePostParagraphSpacing)
+                }
             }
         }
     }
@@ -280,6 +284,32 @@ internal fun PostLineSpacingItem(
                         contentDescription = title
                         stateDescription = label
                     },
+            )
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun PostParagraphSpacingItem(initial: Float, save: (Float) -> Unit) {
+    val slider = rememberSliderState(value = initial.coerceIn(0f, 1.5f), steps = 14, trackRange = 0f..1.5f)
+    val title = stringResource(R.string.tv_paragraph_spacing)
+    val label = "${(slider.value * 100).roundToInt()}%"
+    SegmentedListItem(
+        shapes = ListItemDefaults.last(),
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = Modifier.weight(1f))
+                Text(label, color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        supportingContent = {
+            AppearanceAdjustmentSlider(
+                state = slider,
+                decreaseDescription = stringResource(R.string.settings_post_line_spacing_decrease),
+                increaseDescription = stringResource(R.string.settings_post_line_spacing_increase),
+                onValueChangeFinished = { save(slider.value) },
+                sliderModifier = Modifier.semantics { contentDescription = title; stateDescription = label },
             )
         },
     )

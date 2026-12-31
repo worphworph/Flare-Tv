@@ -50,6 +50,7 @@ import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalPostLineSpacing
+import dev.dimension.flare.ui.component.LocalTvPostParagraphSpacing
 import dev.dimension.flare.ui.component.postLineHeight
 import dev.dimension.flare.ui.component.MediaVideoBadge
 import dev.dimension.flare.ui.component.NetworkImage
@@ -166,7 +167,7 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
                 Column(Modifier.weight(1f - fraction)
                     .border(if (focused && zone == TvPostZone.Text) 2.dp else 0.dp, if (focused && zone == TvPostZone.Text) highlight else Color.Transparent, textShape)
                     .padding(6.dp)) {
-                    PlatformText(TvLanePolicy.normalizePreviewText(body), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
+                    PlatformText(tvPreviewAnnotatedText(body, textStyle.fontSize, LocalTvPostParagraphSpacing.current), style = textStyle, maxLines = if (single) 8 else 6, overflow = TextOverflow.Ellipsis)
                 }
                 if (media != null) {
                     BoxWithConstraints(Modifier.weight(fraction)

@@ -142,6 +142,20 @@ public class SettingsRepository internal constructor(
         }
     }
 
+    public fun savePostParagraphSpacing(value: Float) {
+        persistenceScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                postLineSpacingWriteMutex.withLock {
+                    updateAppearance(AppearanceKeys.PostParagraphSpacing, value.coerceIn(0f, 1.5f))
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                error.printStackTrace()
+            }
+        }
+    }
+
     public suspend fun clearAppearance(key: AppearanceKey<*>) {
         updateAppearance { clear(key) }
     }

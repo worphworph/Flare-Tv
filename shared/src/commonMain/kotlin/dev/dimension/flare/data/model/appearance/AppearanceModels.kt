@@ -40,6 +40,7 @@ public data class GlobalAppearance(
     val deckMode: Boolean = AppearanceKeys.DeckMode.default,
     val showPostInMediaViewer: Boolean = AppearanceKeys.ShowPostInMediaViewer.default,
     val postLineSpacing: PostLineSpacing = AppearanceKeys.PostLineSpacing.default,
+    val postParagraphSpacing: Float = AppearanceKeys.PostParagraphSpacing.default,
 ) {
     public companion object {
         public val Default: GlobalAppearance = GlobalAppearance()
@@ -101,6 +102,7 @@ public fun AppearancePatch.toGlobalAppearance(): GlobalAppearance =
         deckMode = get(AppearanceKeys.DeckMode),
         showPostInMediaViewer = get(AppearanceKeys.ShowPostInMediaViewer),
         postLineSpacing = get(AppearanceKeys.PostLineSpacing),
+        postParagraphSpacing = get(AppearanceKeys.PostParagraphSpacing),
     )
 
 public fun AppearancePatch.toTimelineAppearance(): TimelineAppearance = toTimelineAppearance(override = null)

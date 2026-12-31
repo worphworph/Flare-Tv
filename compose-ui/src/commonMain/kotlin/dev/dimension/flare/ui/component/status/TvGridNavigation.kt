@@ -113,6 +113,15 @@ public object TvLanePolicy {
             ?: candidates.minByOrNull { min(abs(it.top - pivot), abs(it.bottom - pivot)) }
     }
 
+    public fun releaseTarget(items: List<TvLaneItem>, lane: Int, start: Int, end: Int, preferred: Int?): TvLaneItem? {
+        val middle = start + (end - start) / 2
+        val visible = items.filter { it.lane == lane && it.bottom > start && it.top < end }
+        val current = visible.firstOrNull { it.index == preferred }
+        if (current != null && middle >= current.top && middle < current.bottom) return current
+        return visible.firstOrNull { middle >= it.top && middle < it.bottom }
+            ?: visible.minByOrNull { min(abs(it.top - middle), abs(it.bottom - middle)) }
+    }
+
     public fun pixelsPerFrame(viewport: Int, elapsedNanos: Long): Float =
         viewport.coerceAtLeast(1) * 0.85f * (elapsedNanos.coerceIn(0L, 70_000_000L) / 1_000_000_000f)
 
@@ -146,6 +155,7 @@ internal class TvGridNavigation(
     private var horizontalPair: Pair<Any, Any>? = null
     private var heldKey: Key? = null
     private var heldItem: Any? = null
+    private var heldLane: Int? = null
     private var holding = false
     private var holdJob: Job? = null
     private var lastRepeat: kotlin.time.TimeMark? = null
@@ -153,6 +163,7 @@ internal class TvGridNavigation(
     fun cancelHold() {
         heldKey = null
         heldItem = null
+        heldLane = null
         holding = false
         holdJob?.cancel()
         holdJob = null
@@ -178,6 +189,7 @@ internal class TvGridNavigation(
             cancelHold()
             heldKey = key
             heldItem = itemKey
+            heldLane = current.lane
             lastRepeat = kotlin.time.TimeSource.Monotonic.markNow()
             holdJob = scope.launch {
                 delay(250L)
@@ -193,8 +205,29 @@ internal class TvGridNavigation(
         if (type == KeyEventType.KeyUp && heldKey == key) {
             val tap = !holding
             val start = heldItem ?: itemKey
+            val lane = heldLane
+            val previousHold = holdJob
             cancelHold()
             if (tap) move(start, key)
+            else if (lane != null) {
+                moving = scope.launch {
+                    previousHold?.join()
+                    withFrameNanos { }
+                    if (heldKey != null) return@launch
+                    val layout = state.layoutInfo
+                    val target = TvLanePolicy.releaseTarget(items(), lane, layout.viewportStartOffset, layout.viewportEndOffset, itemFor(itemKey)?.index)
+                    if (target != null) {
+                        focus(target)
+                        val viewport = layout.viewportEndOffset - layout.viewportStartOffset
+                        if (target.height < viewport) {
+                            scroll(TvLanePolicy.revealDistance(target, layout.viewportStartOffset, layout.viewportEndOffset, key == Key.DirectionDown))
+                        }
+                    }
+                    val next = pending
+                    pending = null
+                    if (next != null && target != null) keyFor(target.index)?.let { perform(it, next) }
+                }
+            }
             return true
         }
         return false
@@ -330,6 +363,12 @@ internal class TvGridNavigation(
         val now = state.layoutInfo
         val focused = itemFor(targetKey) ?: target
         scroll(TvLanePolicy.revealDistance(focused, now.viewportStartOffset, now.viewportEndOffset, down))
+        withFrameNanos { }
+        val settledLayout = state.layoutInfo
+        val settled = itemFor(targetKey)
+        if (settled != null && settled.height < settledLayout.viewportEndOffset - settledLayout.viewportStartOffset) {
+            scroll(TvLanePolicy.revealDistance(settled, settledLayout.viewportStartOffset, settledLayout.viewportEndOffset, down))
+        }
         return targetKey
     }
 }

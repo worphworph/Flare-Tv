@@ -16,6 +16,7 @@ import dev.dimension.flare.ui.common.AppUriHandler
 import dev.dimension.flare.ui.common.BindAmberSignerLauncher
 import dev.dimension.flare.ui.component.LocalAppSettings
 import dev.dimension.flare.ui.component.LocalGlobalAppearance
+import dev.dimension.flare.ui.component.LocalTvPostParagraphSpacing
 import dev.dimension.flare.ui.component.LocalPostLineSpacing
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.model.takeSuccessOr
@@ -62,6 +63,7 @@ fun FlareApp(content: @Composable () -> Unit) {
         LocalUriHandler provides uriHandler,
         LocalGlobalAppearance provides globalAppearance,
         LocalPostLineSpacing provides globalAppearance.postLineSpacing,
+        LocalTvPostParagraphSpacing provides globalAppearance.postParagraphSpacing,
         LocalTimelineAppearance provides
             remember(globalAppearance, timelineAppearance, appSettings.translateConfig, appSettings.aiConfig) {
                 timelineAppearance.copy(

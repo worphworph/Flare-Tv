@@ -442,6 +442,7 @@ internal fun TvSearchEntry(
     focus: FocusRequester,
     onOpen: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
+    placeholder: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(28.dp)
@@ -456,7 +457,7 @@ internal fun TvSearchEntry(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FAIcon(FontAwesomeIcons.Solid.MagnifyingGlass, null)
-        Text(query.ifBlank { stringResource(R.string.discover_search_placeholder) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(query.ifBlank { placeholder ?: stringResource(R.string.discover_search_placeholder) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing?.invoke()
     }
 }

@@ -90,6 +90,7 @@ public fun RichText(
         ),
     imageHeaders: ImmutableMap<String, String>? = null,
     postLineSpacing: PostLineSpacing = PostLineSpacing.Standard,
+    postParagraphSpacing: Float? = null,
 ) {
     val parentStyle = PlatformTextStyle.current
     val inheritedStyle = parentStyle.merge(textStyle)
@@ -135,7 +136,11 @@ public fun RichText(
                 modifier = modifier,
                 verticalArrangement = Arrangement.spacedBy(with(LocalDensity.current) {
                     val paragraphStyle = if (LocalTvNavigation.current) parentStyle.merge(renderedStyle) else inheritedStyle
-                    paragraphStyle.lineHeight.toDp() / 2
+                    if (postParagraphSpacing != null && paragraphStyle.fontSize.isSp) {
+                        paragraphStyle.fontSize.toDp() * postParagraphSpacing.coerceIn(0f, 1.5f)
+                    } else {
+                        paragraphStyle.lineHeight.toDp() / 2
+                    }
                 }),
             ) {
                 val inlineContentMap =
