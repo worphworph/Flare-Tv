@@ -43,4 +43,4 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: false
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.settings.TvAccountActionRowTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest --stacktrace
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.settings.TvAccountActionRowTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest,dev.dimension.flare.ui.screen.media.TvPlaybackBarTest,dev.dimension.flare.ui.screen.media.VideoPlaybackSpeedTest --stacktrace

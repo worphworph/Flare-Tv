@@ -103,6 +103,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.dimension.flare.ui.component.LocalTvNavigation
+import dev.dimension.flare.ui.component.tvMenuFocus
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -421,6 +422,8 @@ internal fun MediaViewerScreen(
     }
     val galleryFocus = remember { FocusRequester() }
     val toolbarFocus = remember { FocusRequester() }
+    val bottomPlaybackFocus = remember { FocusRequester() }
+    var showBottomPlaybackFocus by remember { mutableStateOf(false) }
     var galleryFocused by remember { mutableStateOf(false) }
     var showToolbarFocus by remember { mutableStateOf(false) }
     var tvInitialGalleryFocus by remember { mutableStateOf(false) }
@@ -429,6 +432,7 @@ internal fun MediaViewerScreen(
             tvInitialGalleryFocus = true
             androidx.compose.runtime.withFrameNanos { }
             runCatching { galleryFocus.requestFocus() }
+            if (initialVideo) { state.setShowUi(true); showBottomPlaybackFocus = true }
         }
     }
     LaunchedEffect(showToolbarFocus, state.showUi) {
@@ -476,8 +480,22 @@ internal fun MediaViewerScreen(
                                         }
                                     }
                                     Key.DirectionUp -> {
-                                        if (event.type == KeyEventType.KeyDown) { state.setShowUi(true); showToolbarFocus = true }
+                                        if (event.type == KeyEventType.KeyDown) {
+                                            showBottomPlaybackFocus = false
+                                            state.setShowUi(true); showToolbarFocus = true
+                                        }
                                         true
+                                    }
+                                    Key.DirectionDown, Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                                        if (mediaItems.getOrNull(pagerState.currentPage) !is UiMedia.Video) false
+                                        else {
+                                            if (event.type == KeyEventType.KeyDown) {
+                                                state.setShowUi(true)
+                                                showToolbarFocus = false
+                                                showBottomPlaybackFocus = true
+                                            }
+                                            true
+                                        }
                                     }
                                     else -> false
                                 }
@@ -673,14 +691,19 @@ internal fun MediaViewerScreen(
                                         .padding(horizontal = 4.dp, vertical = 8.dp)
                                         .then(if (tv) Modifier.onPreviewKeyEvent { event ->
                                             if (event.key == Key.DirectionDown) {
-                                                if (event.type == KeyEventType.KeyDown) galleryFocus.requestFocus()
+                                                if (event.type == KeyEventType.KeyDown) {
+                                                    if (mediaItems.getOrNull(state.currentPage) is UiMedia.Video) {
+                                                        showToolbarFocus = false
+                                                        showBottomPlaybackFocus = true
+                                                    } else galleryFocus.requestFocus()
+                                                }
                                                 true
                                             } else false
                                         } else Modifier),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 FilledTonalIconButton(
-                                    modifier = if (tv) Modifier.focusRequester(toolbarFocus) else Modifier,
+                                    modifier = (if (tv) Modifier.focusRequester(toolbarFocus) else Modifier).tvMenuFocus(tv),
                                     onClick = {
                                         onDismiss.invoke()
                                     },
@@ -693,7 +716,15 @@ internal fun MediaViewerScreen(
                                 Spacer(modifier = Modifier.weight(1f))
                                 medias.onSuccess { medias ->
                                     val current = medias.getOrNull(state.currentPage) ?: return@onSuccess
+                                    if (tv && current is UiMedia.Video && current.kind == UiMedia.Video.Kind.Video) {
+                                        PlaybackSpeedMenu(
+                                            selectedSpeed = playbackSettings.speedFor(current),
+                                            onSpeedSelected = playbackSettings::selectSpeed,
+                                            tv = true,
+                                        )
+                                    }
                                     FilledTonalIconButton(
+                                        modifier = Modifier.tvMenuFocus(tv),
                                         onClick = {
                                             state.setLandscapeViewing(!state.isLandscapeViewing)
                                         },
@@ -711,6 +742,7 @@ internal fun MediaViewerScreen(
                                     val translationItem = translation.item(current)
                                     if (translation.canToggle(current)) {
                                         FilledTonalIconButton(
+                                            modifier = Modifier.tvMenuFocus(tv),
                                             onClick = {
                                                 translation.toggle(current)
                                             },
@@ -733,6 +765,7 @@ internal fun MediaViewerScreen(
                                     }
                                     if (!current.description.isNullOrEmpty()) {
                                         FilledTonalIconButton(
+                                            modifier = Modifier.tvMenuFocus(tv),
                                             onClick = {
                                                 toAltText.invoke(current)
                                             },
@@ -744,6 +777,7 @@ internal fun MediaViewerScreen(
                                         }
                                     }
                                     FilledTonalIconButton(
+                                        modifier = Modifier.tvMenuFocus(tv),
                                         onClick = {
                                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                                                 if (!permissionState.status.isGranted) {
@@ -763,6 +797,7 @@ internal fun MediaViewerScreen(
                                     }
                                     AnimatedVisibility(current is UiMedia.Image) {
                                         FilledTonalIconButton(
+                                            modifier = Modifier.tvMenuFocus(tv),
                                             onClick = {
                                                 shareMedia(current)
                                             },
@@ -893,6 +928,15 @@ internal fun MediaViewerScreen(
                                                             },
                                                         isFastPlayback = isFastPlayback,
                                                         modifier = Modifier.fillMaxWidth(),
+                                                        tvPlaybackFocus = bottomPlaybackFocus.takeIf { tv },
+                                                        tvRequestFocus = tv && showBottomPlaybackFocus,
+                                                        onTvFocusAcquired = { showBottomPlaybackFocus = false },
+                                                        onTvOpenToolbar = {
+                                                            showBottomPlaybackFocus = false
+                                                            state.setShowUi(true)
+                                                            showToolbarFocus = true
+                                                        },
+
                                                     )
                                                 }
                                             }
@@ -1284,6 +1328,10 @@ internal fun PlayerControl(
     onSpeedSelected: ((VideoPlaybackSpeed) -> Unit)?,
     modifier: Modifier = Modifier,
     isFastPlayback: Boolean = false,
+    tvPlaybackFocus: FocusRequester? = null,
+    tvRequestFocus: Boolean = false,
+    onTvFocusAcquired: () -> Unit = {},
+    onTvOpenToolbar: () -> Unit = {},
 ) {
     val playPauseButtonState = rememberPlayPauseButtonState(player)
     val playbackPositionLabel = stringResource(R.string.media_playback_position)
@@ -1354,6 +1402,40 @@ internal fun PlayerControl(
                     delay(50)
                 }
             }
+        }
+        if (tvPlaybackFocus != null) {
+            LaunchedEffect(tvRequestFocus) {
+                if (tvRequestFocus) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (runCatching { tvPlaybackFocus.requestFocus() }.getOrDefault(false)) onTvFocusAcquired()
+                }
+            }
+            TvPlaybackBar(
+                modifier = modifier.focusRequester(tvPlaybackFocus),
+                progress = sliderState.value,
+                time = time,
+                paused = playPauseButtonState.showPlay,
+                onToggle = { if (playPauseButtonState.isEnabled) playPauseButtonState.onClick() },
+                onSeek = { delta ->
+                    val duration = player.duration.coerceAtLeast(0)
+                    if (duration > 0 && player.isCurrentMediaItemSeekable) {
+                        val position = player.currentPosition.coerceIn(0, duration)
+                        val origin = pendingSeek?.targetPositionMs ?: position
+                        val target = (origin + delta).coerceIn(0, duration)
+                        pendingSeek = PendingVideoSeek(
+                            targetPositionMs = target,
+                            previousPositionMs = position,
+                            startedAtMs = SystemClock.elapsedRealtime(),
+                            isPlaying = !playPauseButtonState.showPlay,
+                        )
+                        sliderState.value = target.toFloat() / duration
+                        time = formatPlayerTime(target, duration).first
+                        player.seekTo(target)
+                    }
+                },
+                onUp = onTvOpenToolbar,
+            )
+            return
         }
         val timeStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
         PlayerControlResponsiveLayout(
@@ -1837,6 +1919,7 @@ private fun PlaybackSpeedMenu(
     minWidth: Dp = SPEED_SLOT_MIN_WIDTH,
     onMeasuredWidth: (Int) -> Unit = {},
     onMeasuredHeight: (Int) -> Unit = {},
+    tv: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val label = stringResource(R.string.media_playback_speed)
@@ -1846,6 +1929,7 @@ private fun PlaybackSpeedMenu(
             modifier =
                 Modifier
                     .defaultMinSize(minWidth = minWidth)
+                    .tvMenuFocus(tv)
                     .onSizeChanged { size ->
                         if (size.width > 0) {
                             onMeasuredWidth(size.width)
