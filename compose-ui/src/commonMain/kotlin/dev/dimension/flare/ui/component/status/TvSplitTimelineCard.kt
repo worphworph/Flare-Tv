@@ -79,7 +79,7 @@ import dev.dimension.flare.ui.theme.PlatformTheme
 import kotlinx.coroutines.delay
 
 // Only supplied by the dedicated diagnostic fixture; no polling or logging in the normal feed.
-public val LocalTvCardWorkObserver = compositionLocalOf<((String, String, Long) -> Unit)?> { null }
+public val LocalTvCardWorkObserver: androidx.compose.runtime.ProvidableCompositionLocal<((String, String, Long) -> Unit)?> = compositionLocalOf { null }
 
 public enum class TvPostZone { Whole, Text, Media }
 
