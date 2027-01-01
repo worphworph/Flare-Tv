@@ -2,6 +2,7 @@
 
 package dev.dimension.flare.data.datasource.microblog.paging
 
+import dev.dimension.flare.common.TvWorkProbe
 import dev.dimension.flare.data.database.cache.dao.DbTimelinePageIdentity
 import dev.dimension.flare.data.database.cache.model.DbStatus
 import dev.dimension.flare.data.database.cache.model.DbTranslation
@@ -28,6 +29,7 @@ internal class TimelinePageItem(
 
     fun toUi(options: TranslationDisplayOptions): UiTimelineV2 {
         cachedRender.load()?.takeIf { it.options == options }?.let { return it.item }
+        return TvWorkProbe.measure("post.prepare.cacheMiss") {
         val rendered =
             baseItem.applyTranslation(options) { accountType, statusKey ->
                 @Suppress("UNCHECKED_CAST")
@@ -40,7 +42,8 @@ internal class TimelinePageItem(
             }
         val bound = rendered.bindMediaProxy()
         cachedRender.store(CachedRender(options, bound))
-        return bound
+        bound
+        }
     }
 
     private data class CachedRender(

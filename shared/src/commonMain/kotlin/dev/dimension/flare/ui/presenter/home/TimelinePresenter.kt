@@ -2,6 +2,7 @@
 
 package dev.dimension.flare.ui.presenter.home
 
+import dev.dimension.flare.common.TvWorkProbe
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -243,10 +244,12 @@ public open class TimelinePresenter : PresenterBase<TimelineState> {
                                     visibility.map { visible ->
                                         pager
                                             .filter {
-                                                (keepContextAnchor(it) || visible.isVisible(it)) &&
-                                                    (enabled || it !is UiTimelineV2.Gap)
+                                                TvWorkProbe.measure("page.filter") {
+                                                    (keepContextAnchor(it) || visible.isVisible(it)) &&
+                                                        (enabled || it !is UiTimelineV2.Gap)
+                                                }
                                             }.map {
-                                                if (it is UiTimelineV2.Gap) it else transform(it)
+                                                TvWorkProbe.measure("page.transform") { if (it is UiTimelineV2.Gap) it else transform(it) }
                                             }
                                     }
                                 }.bindPluginWidgets(timelineProcessorService, sourceScope)

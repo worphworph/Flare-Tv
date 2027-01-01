@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
+import dev.dimension.flare.common.TvWorkProbe
 import dev.dimension.flare.data.plugin.TimelineProcessorService
 import dev.dimension.flare.ui.model.UiPluginWidgetCard
 import dev.dimension.flare.ui.model.UiState
@@ -33,10 +34,10 @@ internal fun Flow<PagingData<UiTimelineV2>>.bindPluginWidgets(
     }
     // Replaying loaded pages for a widget update must not resubmit posts evicted by the processor's LRU.
     return combine(service.processingRevision) { pagingData, _ ->
-        pagingData.map { item -> item.also { it.submitPluginPosts(service) } }
+        pagingData.map { item -> TvWorkProbe.measure("plugin.submit") { item.also { it.submitPluginPosts(service) } } }
     }.cachedIn(scope)
         .combine(service.overlayRevision) { pagingData, _ ->
-            pagingData.map { item -> item.attachPluginWidgets(service) }
+            pagingData.map { item -> TvWorkProbe.measure("plugin.attach") { item.attachPluginWidgets(service) } }
         }
 }
 

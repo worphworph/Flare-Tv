@@ -14,6 +14,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import dev.dimension.flare.common.TvWorkProbe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -425,7 +426,7 @@ internal class TvGridNavigation(
                 if (previousFrame == 0L) { previousFrame = now; continue }
                 val step = TvLanePolicy.pixelsPerFrame(viewport, now - previousFrame) * speed * if (down) 1f else -1f
                 previousFrame = now
-                val consumed = scrollBy(step)
+                val consumed = TvWorkProbe.measure("scroll.hold.step") { scrollBy(step) }
                 if (abs(consumed) < 0.1f) {
                     if (++blocked >= 3) {
                         val boundary = if (down) !state.canScrollForward else !state.canScrollBackward
@@ -476,14 +477,18 @@ internal class TvGridNavigation(
 
     private fun focus(item: TvLaneItem): Any? {
         val key = keyFor(item.index) ?: return null
-        return if (runCatching { requesters[key]?.requestFocus() == true }.getOrDefault(false)) key else null
+        return TvWorkProbe.measure("focus.request") {
+            if (runCatching { requesters[key]?.requestFocus() == true }.getOrDefault(false)) key else null
+        }
     }
 
     private suspend fun scroll(distance: Float) {
         if (abs(distance) < 1f) return
         val layout = state.layoutInfo
         val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-        state.animateScrollBy(distance, tween((TvLanePolicy.animationMillis(distance, viewport) / speed).toInt().coerceAtLeast(45), easing = FastOutSlowInEasing))
+        TvWorkProbe.measure("scroll.tap.wall") {
+            state.animateScrollBy(distance, tween((TvLanePolicy.animationMillis(distance, viewport) / speed).toInt().coerceAtLeast(45), easing = FastOutSlowInEasing))
+        }
     }
 
     fun move(itemKey: Any, key: Key): Boolean {

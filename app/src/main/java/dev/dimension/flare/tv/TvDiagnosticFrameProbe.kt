@@ -8,6 +8,8 @@ import org.json.JSONObject
 /** Bounded render timing for a single explicitly requested directional test. */
 internal class TvDiagnosticFrameProbe(private val window: Window, private val main: Handler, private val expiryMs: Long = 900L) {
     private val samples = ArrayList<Double>(60)
+    private val timestamps = ArrayList<Pair<Long, Long>>(60)
+    private val work = TvDiagnosticWorkCapture()
     private val phases = linkedMapOf(
         "layoutMeasure" to FrameMetrics.LAYOUT_MEASURE_DURATION,
         "draw" to FrameMetrics.DRAW_DURATION,
@@ -26,8 +28,10 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropCount ->
         if (running) {
             val time = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-            if (time >= 0L && samples.size < 180) {
+            if (time >= 0L && samples.size < 1800) {
                 samples.add(time / 1_000_000.0)
+                val start = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
+                if (start > 0) timestamps.add(start to time)
                 phases.forEach { (name, metric) ->
                     val value = metrics.getMetric(metric)
                     if (value >= 0) phaseSamples.getValue(name).add(value / 1_000_000.0)
@@ -42,6 +46,7 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
         if (running) return
         window.addOnFrameMetricsAvailableListener(listener, main)
         running = true
+        work.start()
         // Always remove the listener, even if the session stops or client disconnects.
         main.postDelayed(expiry, expiryMs)
     }
@@ -49,6 +54,7 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
     fun stop() {
         if (!running) return
         running = false
+        work.stop()
         main.removeCallbacks(expiry)
         runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
     }
@@ -60,6 +66,7 @@ internal class TvDiagnosticFrameProbe(private val window: Window, private val ma
         .put("overBudget", samples.count { it > budgetMs })
         .put("maxMs", samples.maxOrNull() ?: JSONObject.NULL)
         .put("droppedMetricCallbacks", dropped)
+        .put("work", work.result(timestamps, budgetMs))
         .put("phases", JSONObject().also { result ->
             phaseSamples.forEach { (name, values) ->
                 if (values.isNotEmpty()) {

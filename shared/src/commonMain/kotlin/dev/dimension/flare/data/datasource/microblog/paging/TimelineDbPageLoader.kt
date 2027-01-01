@@ -1,6 +1,7 @@
 package dev.dimension.flare.data.datasource.microblog.paging
 
 import androidx.room3.withReadTransaction
+import dev.dimension.flare.common.TvWorkProbe
 import dev.dimension.flare.data.database.cache.CacheDatabase
 import dev.dimension.flare.data.database.cache.dao.DbTimelinePageIdentity
 import dev.dimension.flare.data.database.cache.dao.DbTimelineRootRow
@@ -112,13 +113,13 @@ internal class TimelineDbPageCache {
         offset: Int,
         limit: Int,
         timelineRevision: Long?,
-    ): InitialPageLoad<TimelinePageItem> {
+    ): InitialPageLoad<TimelinePageItem> = TvWorkProbe.measure("page.load.wall") {
         if (offset == 0 && !snapshot.loaded) {
-            return loadColdFirstPage(dao, pagingKey, limit, timelineRevision)
+            return@measure loadColdFirstPage(dao, pagingKey, limit, timelineRevision)
         }
         val cursor = snapshot.lastIdentity
         if (offset > 0 && snapshot.size == offset && cursor != null) {
-            return loadSequentialAppend(dao, pagingKey, cursor, limit)
+            return@measure loadSequentialAppend(dao, pagingKey, cursor, limit)
         }
 
         val identityRows =
@@ -135,7 +136,7 @@ internal class TimelineDbPageCache {
                 snapshot.replace(emptyList(), emptyList(), identityRows.firstOrNull(), timelineRevision)
                 canonicalProfiles.clear()
             }
-            return InitialPageLoad(emptyList(), hasMore = false)
+            return@measure InitialPageLoad(emptyList(), hasMore = false)
         }
 
         if (offset == 0) {
@@ -167,7 +168,7 @@ internal class TimelineDbPageCache {
                 timelineRevision = timelineRevision,
             )
             TimelinePagingMapper.rebuildCanonicalProfiles(data, canonicalProfiles)
-            return InitialPageLoad(data, hasMore = nextIdentity != null)
+            return@measure InitialPageLoad(data, hasMore = nextIdentity != null)
         }
 
         val data =
@@ -186,7 +187,7 @@ internal class TimelineDbPageCache {
                 nextIdentity = nextIdentity,
             )
         }
-        return InitialPageLoad(data, hasMore = nextIdentity != null)
+        return@measure InitialPageLoad(data, hasMore = nextIdentity != null)
     }
 
     private suspend fun loadColdFirstPage(

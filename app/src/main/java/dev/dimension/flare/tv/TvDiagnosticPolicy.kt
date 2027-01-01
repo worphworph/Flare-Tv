@@ -27,6 +27,13 @@ internal object TvDiagnosticPolicy {
         return key to millis
     }
 
+    // Passive capture for the owner's physical pilot, no remote input.
+    fun parseProfile(line: String): Long? {
+        val fields = line.split(' ')
+        if (fields.size != 2 || fields[0] != "PROFILE") return null
+        return fields[1].toLongOrNull()?.takeIf { it in 1000L..20000L }
+    }
+
     fun parseRemoteKeys(line: String): List<Int>? {
         if (!line.startsWith("KEY ")) return null
         val values = line.removePrefix("KEY ").split(',')

@@ -40,6 +40,10 @@ internal class TvDiagnosticRemote(
         }
         if (request.startsWith("DATA ")) return data.handle(request.removePrefix("DATA "))
         if (request == "SNAPSHOT") return onMain { capture() } ?: error("inactive_or_no_visible_window")
+        if (request.startsWith("PROFILE ")) {
+            val millis = TvDiagnosticPolicy.parseProfile(request) ?: return error("invalid_profile_duration")
+            return profile(millis)
+        }
         if (request.startsWith("HOLD ")) {
             val hold = TvDiagnosticPolicy.parseHold(request) ?: return error("invalid_hold")
             return holdDirection(hold.first, hold.second)
@@ -58,6 +62,19 @@ internal class TvDiagnosticRemote(
             Thread.sleep(125L)
         }
         return JSONObject().put("keys", effects).put("snapshot", onMain { capture() } ?: JSONObject.NULL)
+    }
+
+    private fun profile(millis: Long): JSONObject {
+        val probe = onMain {
+            val window = TvDiagnosticSession.frameWindow ?: return@onMain null
+            if (!hasVisibleWindow()) return@onMain null
+            TvDiagnosticFrameProbe(window, main, millis + 300L).also { it.start() }
+        } ?: return error("inactive_or_no_visible_window")
+        Thread.sleep(millis)
+        return onMain {
+            probe.stop()
+            JSONObject().put("frames", probe.result())
+        } ?: error("inactive_or_no_visible_window")
     }
 
     private fun measure(key: Int): JSONObject {

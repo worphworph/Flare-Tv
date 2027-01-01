@@ -7,6 +7,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TvDiagnosticPolicyTest {
+    @Test
+    fun passiveProfileHasStrictBoundsAndNoKeys() {
+        assertEquals(15000L, TvDiagnosticPolicy.parseProfile("PROFILE 15000"))
+        assertEquals(20000L, TvDiagnosticPolicy.parseProfile("PROFILE 20000"))
+        assertNull(TvDiagnosticPolicy.parseProfile("PROFILE 20001"))
+        assertNull(TvDiagnosticPolicy.parseProfile("PROFILE 999"))
+        assertNull(TvDiagnosticPolicy.parseProfile("PROFILE 15000 20"))
+    }
+
     @Test fun excludesSensitiveInputAndWebViews() {
         assertFalse(TvDiagnosticPolicy.includeNode(true, false, "TextView"))
         assertFalse(TvDiagnosticPolicy.includeNode(false, true, "EditText"))

@@ -112,7 +112,10 @@ class TvCenterNavigationTest {
         fun finishProbe(label: String, probe: TvDiagnosticFrameProbe?) {
             compose.runOnIdle {
                 probe?.stop()
-                Log.i("FlareTvPerf", "media=$withMedia pass=$label ${probe?.result()}")
+                val result = checkNotNull(probe).result()
+                val stages = result.getJSONObject("work").getJSONObject("stages")
+                assertTrue("Missing navigation timings: $label $stages", stages.has(if (label == "hold-up") "scroll.hold.step.main" else "scroll.tap.wall.main"))
+                Log.i("FlareTvPerf", "media=$withMedia pass=$label $result")
             }
         }
         val firstPass = startProbe()
@@ -153,6 +156,7 @@ class TvCenterNavigationTest {
         }
         node(1).assertIsFocused()
         val grid = compose.onNodeWithTag("center-grid")
+        val holdPass = startProbe()
         grid.performKeyInput { keyDown(Key.DirectionUp) }
         SystemClock.sleep(850L)
         grid.performKeyInput { keyUp(Key.DirectionUp) }
@@ -160,6 +164,7 @@ class TvCenterNavigationTest {
             runCatching { node(0).assertIsFocused(); true }.getOrDefault(false)
         }
         node(0).assertIsFocused()
+        finishProbe("hold-up", holdPass)
     }
 }
 

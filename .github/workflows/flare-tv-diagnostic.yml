@@ -58,7 +58,7 @@ jobs:
       - name: Verify instance directory filters
         run: ./gradlew :feature:login:jvmTest --tests "*InstanceDirectoryTest*" --stacktrace
       - name: Validate empty list member pagination
-        run: ./gradlew :shared:jvmTest --tests "*ListMemberHandlerTest*" --stacktrace
+        run: ./gradlew :shared:jvmTest --tests "*ListMemberHandlerTest*" --tests "*TvWorkProbeTest*" --stacktrace
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

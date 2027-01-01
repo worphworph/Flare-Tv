@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import dev.dimension.flare.common.TvWorkProbe
 import dev.dimension.flare.ui.component.DateTimeText
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -85,6 +86,7 @@ public fun tvPostZoneAfterHorizontal(zone: TvPostZone, right: Boolean, hasMedia:
 
 @Composable
 internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester: FocusRequester, modifier: Modifier = Modifier) {
+    val compositionMark = TvWorkProbe.begin()
     val appearance = LocalTimelineAppearance.current
     val fontSizeDelta = LocalGlobalAppearance.current.fontSizeDiff
     val mediaScale = LocalGlobalAppearance.current.tvMediaScale.coerceIn(0.5f,1.3f)
@@ -262,6 +264,7 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
             }
         }
     }
+    TvWorkProbe.end(if (media == null) "card.compose.text" else "card.compose.media", compositionMark)
 }
 
 public fun tvPostPressOpensFooter(heldMillis: Long, hasFooter: Boolean): Boolean = hasFooter && heldMillis >= 500
@@ -287,6 +290,7 @@ private fun TvBalancedPreviewLayout(
     mediaContent: @Composable () -> Unit,
 ) {
     SubcomposeLayout(modifier) { constraints ->
+        val measureMark = TvWorkProbe.begin()
         val width = constraints.maxWidth
         val gap = if (mediaRatio == null) 0 else 8.dp.roundToPx()
         val padding = 4.dp.roundToPx()
@@ -310,10 +314,13 @@ private fun TvBalancedPreviewLayout(
         val mediaPlace = if (mediaRatio != null && mediaWidth > 0 && mediaHeight > 0) subcompose("media", mediaContent)
             .single().measure(Constraints.fixed(mediaWidth, mediaHeight)) else null
         val contentHeight = maxOf(leftHeight, (mediaPlace?.height ?: 0) + 4.dp.roundToPx())
+        TvWorkProbe.end("card.subcompose.measure", measureMark)
         layout(width, contentHeight.coerceIn(constraints.minHeight, constraints.maxHeight)) {
-            headerPlace.placeRelative(padding, padding)
-            textPlace?.placeRelative(padding, textStart)
-            mediaPlace?.placeRelative(textColumnWidth + gap + (mediaColumnWidth - mediaWidth) / 2, 2.dp.roundToPx())
+            TvWorkProbe.measure("card.place") {
+                headerPlace.placeRelative(padding, padding)
+                textPlace?.placeRelative(padding, textStart)
+                mediaPlace?.placeRelative(textColumnWidth + gap + (mediaColumnWidth - mediaWidth) / 2, 2.dp.roundToPx())
+            }
         }
     }
 }
