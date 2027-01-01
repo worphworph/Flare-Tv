@@ -18,15 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,9 +62,9 @@ import dev.dimension.flare.ui.theme.PlatformTheme
 import kotlinx.coroutines.delay
 
 /**
- * The TV feed is a summary, not an embedded full post screen. One focus target,
+ * The TV detail reply list is a summary, not an embedded full post screen. One focus target,
  * bounded text preview and a reserved thumbnail with uncropped media. Opening the post
- * still uses the upstream click event and the complete original detail screen.
+ * always uses the upstream click event, even for autoplaying video replies.
  */
 @Composable
 internal fun TvTimelineCard(
@@ -116,41 +107,6 @@ internal fun TvTimelineCard(
         }
     }
     val openPost = { post.onClicked.invoke(ClickContext(launcher = uri::openUri)) }
-    val openVideo = { post.openMedia(mediaIndex, uri::openUri) }
-    val scope = rememberCoroutineScope()
-    var okJob by remember(item.stableItemKey) { mutableStateOf<Job?>(null) }
-    var okHeld by remember(item.stableItemKey) { mutableStateOf(false) }
-    var openedLong by remember(item.stableItemKey) { mutableStateOf(false) }
-    DisposableEffect(item.stableItemKey) { onDispose { okJob?.cancel() } }
-    val okModifier = if (video != null) Modifier.onPreviewKeyEvent { event ->
-        if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
-            false
-        } else {
-            when (event.type) {
-                KeyEventType.KeyDown -> {
-                    if (!okHeld) {
-                        okHeld = true
-                        openedLong = false
-                        okJob = scope.launch {
-                            delay(TvLanePolicy.longPressMillis)
-                            openedLong = true
-                            openPost()
-                        }
-                    }
-                    true
-                }
-                KeyEventType.KeyUp -> {
-                    if (okHeld) {
-                        okHeld = false
-                        okJob?.cancel()
-                        if (!openedLong) openVideo()
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
-    } else Modifier
     val postLabel = composeString(ComposeUiString.status_open_post)
     val playLabel = composeString(ComposeUiString.media_play_video)
     val shape = RoundedCornerShape(LocalGlobalAppearance.current.tvCornerRadius.coerceIn(0f,24f).dp)
@@ -161,15 +117,13 @@ internal fun TvTimelineCard(
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) navigation?.onFocused(item.stableItemKey)
-                else { okJob?.cancel(); okHeld = false }
             }
-            .then(okModifier)
             .clip(shape)
             .background(PlatformTheme.colorScheme.card)
             .border(if (focused) 2.dp else 1.dp, if (focused) PlatformTheme.colorScheme.primary else PlatformTheme.colorScheme.outline.copy(alpha = .30f), shape)
             .combinedClickable(
-                onClickLabel = if (video != null) playLabel else postLabel,
-                onClick = { if (video != null) openVideo() else openPost() },
+                onClickLabel = postLabel,
+                onClick = openPost,
                 onLongClickLabel = postLabel,
                 onLongClick = { if (video != null) openPost() else menu = true },
             )
@@ -191,7 +145,7 @@ internal fun TvTimelineCard(
             }
             TvParagraphPreview(body, textStyle, LocalTvPostParagraphSpacing.current, if (single) 300.dp else 220.dp)
             if (video != null) {
-                PlatformText("OK: " + playLabel + " · " + postLabel + " (OK…)", color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PlatformText("OK: " + postLabel, color = StatusComponentDefaults.secondaryColor, style = PlatformTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (media != null) {
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

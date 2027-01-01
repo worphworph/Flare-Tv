@@ -15,6 +15,7 @@ import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -38,6 +40,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
@@ -50,6 +54,7 @@ import dev.dimension.flare.common.collectPagingState
 import dev.dimension.flare.data.datasource.microblog.ActionMenu
 import dev.dimension.flare.data.datasource.microblog.PostActionFamily
 import dev.dimension.flare.data.model.BottomBarBehavior
+import dev.dimension.flare.data.model.ProxyRef
 import dev.dimension.flare.data.model.appearance.GlobalAppearance
 import dev.dimension.flare.data.model.appearance.TimelineAppearance
 import dev.dimension.flare.model.AccountType
@@ -71,6 +76,7 @@ import dev.dimension.flare.ui.model.statusTranslationRequests
 import dev.dimension.flare.ui.route.DeeplinkRoute
 import dev.dimension.flare.ui.model.UiHandle
 import dev.dimension.flare.ui.model.UiIcon
+import dev.dimension.flare.ui.model.UiMedia
 import dev.dimension.flare.ui.model.UiNumber
 import dev.dimension.flare.ui.model.UiState
 import dev.dimension.flare.ui.model.UiStrings
@@ -298,6 +304,39 @@ class StatusDetailScreenContentTest {
         compose.runOnIdle {
             assertEquals(listOf(reply.statusKey), ClickEvent.Deeplink(opened.single()).statusTranslationRequests().map { it.statusKey })
         }
+    }
+
+    @Test
+    fun tvVideoReplyShortOkOpensFullPostInsteadOfVideo() {
+        val root = post("xQt", "x.com", "root", "Root author", "Root text")
+        val replyUri = "test://selected-reply"
+        val reply = post("xQt", "x.com", "video-reply", "Reply author", "Video reply text").copy(
+            images = persistentListOf(UiMedia.Video(
+                "https://example.com/video.mp4", "https://example.com/poster.jpg", "Video reply fixture",
+                180f, 320f, proxy = ProxyRef.Unbound,
+            )),
+            clickEvent = ClickEvent.Deeplink(replyUri),
+        )
+        val selected = mutableStateOf<UiTimelineV2>(root)
+        val opened = mutableListOf<String>()
+        show(
+            root = root, primaryTab = UiStrings.Replies, secondaryTab = UiStrings.Quotes,
+            filterOptions = listOf(UiStrings.Relevance),
+            contents = mapOf(UiStrings.Relevance to listOf(reply)),
+            size = DpSize(1200.dp, 675.dp), tv = true,
+            currentItem = { selected.value },
+            uriHandler = object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                    if (uri == replyUri) selected.value = reply
+                }
+            },
+        )
+        val card = compose.onNodeWithTag("timeline-item:${reply.stableItemKey}")
+        card.assertIsDisplayed().performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        card.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(listOf(replyUri), opened) }
+        compose.onNodeWithTag("tv-post-media").assertIsDisplayed()
     }
 
     @Test
