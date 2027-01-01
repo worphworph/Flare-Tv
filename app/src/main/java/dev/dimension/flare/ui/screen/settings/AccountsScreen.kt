@@ -72,6 +72,8 @@ import dev.dimension.flare.ui.component.FAIcon
 import dev.dimension.flare.ui.component.FlareLargeFlexibleTopAppBar
 import dev.dimension.flare.ui.component.FlareScaffold
 import dev.dimension.flare.ui.component.NetworkImage
+import dev.dimension.flare.ui.component.LocalTvNavigation
+import dev.dimension.flare.ui.component.tvMenuFocus
 import dev.dimension.flare.ui.component.RichText
 import dev.dimension.flare.ui.component.TabIcon
 import dev.dimension.flare.ui.component.ThemeIconData
@@ -129,6 +131,7 @@ internal fun AccountsScreen(
     toAccountEdit: (MicroBlogKey) -> Unit,
     toPlugins: () -> Unit,
 ) {
+    val tv = LocalTvNavigation.current
     val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val state by producePresenter {
         accountsPresenter()
@@ -207,8 +210,9 @@ internal fun AccountsScreen(
                     rememberSwipeToDismissBoxState()
                 val shape = ListItemDefaults.segmentedShapes2(index, state.currentItems.size)
                 var showMenu by remember { mutableStateOf(false) }
-                val overflowMenu: @Composable () -> Unit = {
+                val overflowMenu: @Composable (Modifier) -> Unit = { buttonModifier ->
                     IconButton(
+                        modifier = buttonModifier.then(Modifier.tvMenuFocus(tv)),
                         onClick = {
                             showMenu = true
                         },
@@ -285,7 +289,30 @@ internal fun AccountsScreen(
                         swipeState.snapTo(SwipeToDismissBoxValue.Settled)
                     }
                 }
-                ReorderableItem(
+                if (tv) {
+                    TvAccountActionRow(
+                        accountKey = account.accountKey.toString(),
+                        onMove = { delta ->
+                            val from = state.currentItems.indexOfFirst { it.account.accountKey == account.accountKey }
+                            val target = state.currentItems.getOrNull(from + delta)
+                            if (from >= 0 && target != null) state.moveItem(account.accountKey.toString(), target.account.accountKey.toString())
+                        },
+                        overflow = overflowMenu,
+                    ) { accountModifier ->
+                        AccountItem(
+                            selected = state.activeAccount.takeSuccess()?.accountKey == account.accountKey,
+                            userState = data,
+                            shapes = shape,
+                            modifier = accountModifier,
+                            onClick = { state.setActiveAccount(it) },
+                            onLongClick = { showMenu = true },
+                            toLogin = toLogin,
+                            toRelogin = toRelogin,
+                            unavailableAccount = account.takeUnless { it.platformAvailable },
+                            toPlugins = toPlugins,
+                        )
+                    }
+                } else ReorderableItem(
                     reorderableLazyColumnState,
                     key = account.accountKey.toString(),
                 ) { isDragging ->
@@ -327,7 +354,7 @@ internal fun AccountsScreen(
                             toRelogin = toRelogin,
                             unavailableAccount = account.takeUnless { it.platformAvailable },
                             toPlugins = toPlugins,
-                            errorTrailingContent = overflowMenu,
+                            errorTrailingContent = { overflowMenu(Modifier) },
                             trailingContent = { user ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -364,7 +391,7 @@ internal fun AccountsScreen(
                                         )
                                     }
 
-                                    overflowMenu()
+                                    overflowMenu(Modifier)
                                 }
                             },
                         )

@@ -26,6 +26,7 @@ import dev.dimension.flare.ui.model.isSuccess
 import dev.dimension.flare.ui.presenter.PresenterBase
 import dev.dimension.flare.web.shared.WebPresenter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,24 +48,33 @@ public class NodeInfoPresenter : PresenterBase<NodeInfoState>() {
         val scope = rememberCoroutineScope()
         val platforms by loginPlatformRegistry.platforms.collectAsState()
         var filter by remember { mutableStateOf("") }
+        var directoryFilter by remember { mutableStateOf("") }
+        var sortByUsers by remember { mutableStateOf(false) }
+        val directoryFlow = remember {
+            snapshotFlow { directoryFilter }.debounce(250L)
+        }
+        // A change of ordering must not download all provider catalogs again.
+        val recommendations = remember(platforms) {
+            scope.async(start = CoroutineStart.LAZY) { fetchRecommendedInstances(loginPlatformRegistry) }
+        }
         val filterFlow =
             remember {
                 snapshotFlow { filter }
                     .debounce(666L)
             }
         val instances =
-            remember(platforms) {
+            remember(platforms, sortByUsers) {
                 combine(
                     Pager(
                         config = pagingConfig,
                     ) {
-                        LoginRecommendInstancePagingSource(loginPlatformRegistry)
+                        LoginRecommendInstancePagingSource({ recommendations.await() }, sortByUsers)
                     }.flow.cachedIn(scope),
                     filterFlow,
-                ) { pagingData, filter ->
+                    directoryFlow,
+                ) { pagingData, hostFilter, search ->
                     pagingData.filter {
-                        it.name.contains(filter, ignoreCase = true) ||
-                            it.domain.contains(filter, ignoreCase = true)
+                        matchesInstanceQuery(it, search.ifBlank { hostFilter })
                     }
                 }
             }.collectAsPagingItems()
@@ -88,6 +98,9 @@ public class NodeInfoPresenter : PresenterBase<NodeInfoState>() {
             override val instances = instances.toPagingState()
             override val detectedPlatformId = detectedPlatformId
             override val canNext = detectedPlatformId.isSuccess
+            override val directorySortedByUsers: Boolean = sortByUsers
+            override fun setDirectoryFilter(value: String) { directoryFilter = value }
+            override fun setDirectorySortedByUsers(value: Boolean) { sortByUsers = value }
 
             override fun setFilter(value: String) {
                 if (filter != value) {
@@ -105,16 +118,47 @@ public interface NodeInfoState {
     public val canNext: Boolean
 
     public fun setFilter(value: String)
+    public val directorySortedByUsers: Boolean
+    public fun setDirectoryFilter(value: String)
+    public fun setDirectorySortedByUsers(value: Boolean)
 }
 
 private class LoginRecommendInstancePagingSource(
-    private val loginPlatformRegistry: LoginPlatformRegistry,
+    private val recommendations: suspend () -> List<RecommendedInstance>,
+    private val sortByUsers: Boolean,
 ) : BasePagingSource<Int, UiInstance>() {
     override fun getRefreshKey(state: androidx.paging.PagingState<Int, UiInstance>): Int? = null
 
-    override suspend fun doLoad(params: LoadParams<Int>): LoadResult<Int, UiInstance> {
-        val recommendations =
-            coroutineScope {
+    override suspend fun doLoad(params: LoadParams<Int>): LoadResult<Int, UiInstance> =
+        LoadResult.Page(
+            data = orderRecommendedInstances(recommendations(), sortByUsers),
+            prevKey = null,
+            nextKey = null,
+        )
+}
+
+private val instanceWhitespace = Regex("\\s+")
+
+internal fun matchesInstanceQuery(instance: UiInstance, query: String): Boolean =
+    query.trim().split(instanceWhitespace).filter { it.isNotBlank() }.all { token ->
+        instance.name.contains(token, ignoreCase = true) ||
+            instance.domain.contains(token, ignoreCase = true) ||
+            instance.description.orEmpty().contains(token, ignoreCase = true) ||
+            instance.platformDisplayName.contains(token, ignoreCase = true)
+    }
+
+internal fun orderRecommendedInstances(
+    recommendations: List<RecommendedInstance>,
+    sortByUsers: Boolean,
+): List<UiInstance> {
+    val comparator = if (sortByUsers) compareByDescending<RecommendedInstance> { it.instance.usersCount }
+        .thenByDescending { it.priority }
+    else compareByDescending<RecommendedInstance> { it.priority }.thenByDescending { it.instance.usersCount }
+    return recommendations.sortedWith(comparator).distinctBy { it.instance.platformId to it.instance.domain }.map { it.instance }
+}
+
+private suspend fun fetchRecommendedInstances(loginPlatformRegistry: LoginPlatformRegistry): List<RecommendedInstance> =
+    coroutineScope {
                 loginPlatformRegistry.all
                     .map { provider ->
                         async {
@@ -133,17 +177,3 @@ private class LoginRecommendInstancePagingSource(
                     }.awaitAll()
                     .flatten()
             }
-        val instances =
-            recommendations
-                .sortedWith(
-                    compareByDescending<RecommendedInstance> { it.priority }
-                        .thenByDescending { it.instance.usersCount },
-                ).distinctBy { it.instance.platformId to it.instance.domain }
-                .map { it.instance }
-        return LoadResult.Page(
-            data = instances,
-            prevKey = null,
-            nextKey = null,
-        )
-    }
-}

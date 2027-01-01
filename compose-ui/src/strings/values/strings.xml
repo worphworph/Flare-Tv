@@ -721,4 +721,7 @@
     <string name="tv_post_media">Media</string>
     <string name="tv_post_links">Links</string>
     <string name="tv_post_users">Users</string>
+    <string name="service_select_directory_search">Search servers by name, domain or description</string>
+    <string name="service_select_sort_popular">Sort by users</string>
+    <string name="service_select_sort_recommended">Recommended order</string>
 </resources>

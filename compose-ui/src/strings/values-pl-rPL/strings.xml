@@ -487,4 +487,7 @@
     <string name="tv_post_media">Multimedia</string>
     <string name="tv_post_links">Linki</string>
     <string name="tv_post_users">Użytkownicy</string>
+    <string name="service_select_directory_search">Szukaj po nazwie, domenie lub opisie</string>
+    <string name="service_select_sort_popular">Według liczby użytkowników</string>
+    <string name="service_select_sort_recommended">Kolejność polecana</string>
 </resources>

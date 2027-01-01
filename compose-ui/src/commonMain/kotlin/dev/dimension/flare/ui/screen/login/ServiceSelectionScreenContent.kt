@@ -116,6 +116,10 @@ public fun ServiceSelectionScreenContent(
     val state by producePresenter {
         remember { SelectionPresenter(onBack) }.body()
     }
+    val directorySearch = rememberTextFieldState()
+    LaunchedEffect(Unit) {
+        snapshotFlow { directorySearch.text.toString() }.distinctUntilChanged().collect { state.setDirectoryFilter(it) }
+    }
     LazyStatusVerticalStaggeredGrid(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -253,6 +257,24 @@ public fun ServiceSelectionScreenContent(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            item(span = StaggeredGridItemSpan.FullLine) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = screenHorizontalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PlatformTextField(
+                        state = directorySearch,
+                        modifier = Modifier.weight(1f),
+                        placeholder = { PlatformText(composeString(ComposeUiString.service_select_directory_search)) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    )
+                    PlatformFilledTonalButton(onClick = { state.setDirectorySortedByUsers(!state.directorySortedByUsers) }) {
+                        PlatformText(composeString(if (state.directorySortedByUsers) ComposeUiString.service_select_sort_recommended else ComposeUiString.service_select_sort_popular))
+                    }
+                }
             }
             state.instances
                 .onSuccess {
