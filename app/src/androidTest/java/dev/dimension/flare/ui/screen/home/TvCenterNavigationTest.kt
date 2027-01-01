@@ -157,9 +157,19 @@ class TvCenterNavigationTest {
         node(1).assertIsFocused()
         val grid = compose.onNodeWithTag("center-grid")
         val holdPass = startProbe()
-        grid.performKeyInput { keyDown(Key.DirectionUp) }
-        SystemClock.sleep(850L)
-        grid.performKeyInput { keyUp(Key.DirectionUp) }
+        // A wall-clock sleep alone does not advance the virtual Compose frame clock.
+        // Keep the direction physically down while driving enough frames for the
+        // existing 250 ms hold detector and the actual continuous scroll loop.
+        compose.mainClock.autoAdvance = false
+        try {
+            grid.performKeyInput { keyDown(Key.DirectionUp) }
+            compose.mainClock.advanceTimeBy(350L)
+            SystemClock.sleep(300L)
+            compose.mainClock.advanceTimeBy(800L)
+            grid.performKeyInput { keyUp(Key.DirectionUp) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         compose.waitUntil(timeoutMillis = 3000) {
             runCatching { node(0).assertIsFocused(); true }.getOrDefault(false)
         }
