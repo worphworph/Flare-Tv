@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Bundle
+import android.os.Build
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +25,7 @@ import dev.dimension.flare.common.ProvideAndroidMediaSavePicker
 import dev.dimension.flare.feature.plugin.management.PluginRuntimeLifecycleFacadeV1
 import dev.dimension.flare.ui.AppContainer
 import dev.dimension.flare.tv.TvDiagnosticSession
+import dev.dimension.flare.tv.TvDiagnosticColdCapture
 import dev.dimension.flare.ui.component.platform.LocalWifiState
 import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.status.ProvideAndroidTimelineMediaActions
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
             TvDiagnosticSession.loadPairing(this)
             TvDiagnosticSession.clear(this)
         }
+        if (Build.VERSION.SDK_INT >= 29 && BuildConfig.APPLICATION_ID.endsWith(".tv")) TvDiagnosticColdCapture.onLaunch(this, window)
         setContent {
             val wifiState by wifiStateFlow.collectAsState(false)
             CompositionLocalProvider(
@@ -91,6 +94,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (BuildConfig.APPLICATION_ID.endsWith(".tv")) {
+            TvDiagnosticColdCapture.stop()
             TvDiagnosticSession.setForeground(this, false)
             TvDiagnosticSession.attachFrameWindow(null)
         }

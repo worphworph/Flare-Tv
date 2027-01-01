@@ -8,6 +8,14 @@ import org.junit.Test
 
 class TvDiagnosticPolicyTest {
     @Test
+    fun coldArmOnlyAppliesToNewProcessWithinTenMinutes() {
+        assertTrue(TvDiagnosticPolicy.consumeColdArm(100, 101, 10L, 12L))
+        assertFalse(TvDiagnosticPolicy.consumeColdArm(100, 100, 10L, 12L))
+        assertFalse(TvDiagnosticPolicy.consumeColdArm(100, 101, 10L, 600_011L))
+        assertFalse(TvDiagnosticPolicy.consumeColdArm(100, 101, 10L, 9L))
+    }
+
+    @Test
     fun passiveProfileHasStrictBoundsAndNoKeys() {
         assertEquals(15000L, TvDiagnosticPolicy.parseProfile("PROFILE 15000"))
         assertEquals(20000L, TvDiagnosticPolicy.parseProfile("PROFILE 20000"))

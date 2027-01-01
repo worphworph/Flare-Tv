@@ -40,6 +40,16 @@ internal class TvDiagnosticRemote(
         }
         if (request.startsWith("DATA ")) return data.handle(request.removePrefix("DATA "))
         if (request == "SNAPSHOT") return onMain { capture() } ?: error("inactive_or_no_visible_window")
+        if (request == "ARM_COLD") return onMain {
+            if (!TvDiagnosticSession.paired || !hasVisibleWindow()) error("inactive_or_unpaired")
+            else JSONObject().put("armed", TvDiagnosticColdCapture.arm(context))
+        } ?: error("inactive_or_no_visible_window")
+        if (request == "CANCEL_COLD") return onMain {
+            TvDiagnosticColdCapture.cancel(context)
+            JSONObject().put("cancelled", true)
+        } ?: error("inactive_or_no_visible_window")
+        if (request == "COLD_RESULT") return onMain { TvDiagnosticColdCapture.result() }
+            ?: error("inactive_or_no_visible_window")
         if (request.startsWith("PROFILE ")) {
             val millis = TvDiagnosticPolicy.parseProfile(request) ?: return error("invalid_profile_duration")
             return profile(millis)

@@ -2,6 +2,7 @@ package dev.dimension.flare.tv
 
 internal object TvDiagnosticPolicy {
     const val SESSION_MILLIS = 4 * 60 * 60 * 1000L
+    const val COLD_ARM_VALID_MS = 600_000L
     const val MAX_NODES = 350
     const val MAX_LABEL_LENGTH = 600
     const val MAX_DEPTH = 32
@@ -26,6 +27,9 @@ internal object TvDiagnosticPolicy {
         if (key !in 19..20 || millis !in 350L..2500L) return null
         return key to millis
     }
+
+    fun consumeColdArm(armedPid: Int, currentPid: Int, armedAt: Long, now: Long): Boolean =
+        armedPid != currentPid && armedAt >= 0 && now >= armedAt && now - armedAt <= COLD_ARM_VALID_MS
 
     // Passive capture for the owner's physical pilot, no remote input.
     fun parseProfile(line: String): Long? {
