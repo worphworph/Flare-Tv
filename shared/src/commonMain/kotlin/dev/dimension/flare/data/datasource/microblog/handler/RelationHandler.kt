@@ -62,6 +62,16 @@ public class RelationHandler(
             },
         )
 
+    /** Only reports success after the platform supplies its resulting relation. */
+    public suspend fun setFollowingChecked(userKey: MicroBlogKey, following: Boolean): UiRelation {
+        val before = dataSource.relation(userKey)
+        if (following && !before.following && !before.hasPendingFollowRequestFromYou) dataSource.follow(userKey)
+        if (!following && (before.following || before.hasPendingFollowRequestFromYou)) dataSource.unfollow(userKey)
+        val result = dataSource.relation(userKey)
+        setRelation(userKey, result)
+        return result
+    }
+
     public fun follow(
         userKey: MicroBlogKey,
         requestFollow: Boolean = false,

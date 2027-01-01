@@ -14,4 +14,7 @@ public data class UiInstance(
     val usersCount: Long,
     val platformDisplayName: String = platformId,
     val platformIcon: IconType = UiIcon.World.asType(),
+    val categories: List<String> = emptyList(),
+    val languages: List<String> = emptyList(),
+    val activeUsersLastWeek: Long? = null,
 )

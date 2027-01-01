@@ -23,6 +23,7 @@ internal class TvDiagnosticRemote(
 ) : Closeable {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var closed = false
+    private val data = TvDiagnosticData { onMain { TvDiagnosticSession.paired && hasVisibleWindow() } == true }
     private val server = TvDiagnosticTcpServer(code, handler = { handle(it).toString() })
 
     fun start() {
@@ -37,6 +38,7 @@ internal class TvDiagnosticRemote(
             server.rotateCredential(token)
             return JSONObject().put("token", token)
         }
+        if (request.startsWith("DATA ")) return data.handle(request.removePrefix("DATA "))
         if (request == "SNAPSHOT") return onMain { capture() } ?: error("inactive_or_no_visible_window")
         if (request.startsWith("HOLD ")) {
             val hold = TvDiagnosticPolicy.parseHold(request) ?: return error("invalid_hold")
@@ -138,6 +140,7 @@ internal class TvDiagnosticRemote(
 
     override fun close() {
         closed = true
+        data.close()
         server.close()
     }
 }

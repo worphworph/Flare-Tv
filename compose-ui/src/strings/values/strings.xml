@@ -724,4 +724,5 @@
     <string name="service_select_directory_search">Search servers by name, domain or description</string>
     <string name="service_select_sort_popular">Sort by users</string>
     <string name="service_select_sort_recommended">Recommended order</string>
+    <string name="service_select_all_categories">All categories</string>
 </resources>

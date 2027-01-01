@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class InstanceDirectoryTest {
-    private val tech = UiInstance("TechHub", "Technology and programming", null, "techhub.social", "mastodon", null, 3000)
+    private val tech = UiInstance("TechHub", "Technology and programming", null, "techhub.social", "mastodon", null, 3000, categories = listOf("technology"), languages = listOf("en"))
     private val science = UiInstance("Science", "Space research", null, "science.example", "mastodon", null, 9000)
 
     @Test fun matchesNameDomainDescriptionAndMultipleTokens() {
@@ -16,6 +16,7 @@ class InstanceDirectoryTest {
         assertTrue(matchesInstanceQuery(tech, "techhub.social"))
         assertTrue(matchesInstanceQuery(tech, "programming"))
         assertTrue(matchesInstanceQuery(tech, "techhub programming"))
+        assertTrue(matchesInstanceQuery(tech, "technology en"))
         assertFalse(matchesInstanceQuery(tech, "space"))
         assertTrue(matchesInstanceQuery(science, " "))
     }

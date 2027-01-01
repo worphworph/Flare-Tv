@@ -20,7 +20,7 @@ class TvDiagnosticTcpServerTest {
         }.use { server ->
             server.start()
             assertTrue(bound.await(3, TimeUnit.SECONDS))
-            fun request(line: String): String = Socket(InetAddress.getByName("127.0.0.1"), port.get()).use {
+            fun request(line: String): String? = Socket(InetAddress.getByName("127.0.0.1"), port.get()).use {
                 it.soTimeout = 2000
                 it.getOutputStream().write((line + "\n").toByteArray())
                 it.getInputStream().bufferedReader().readLine()
@@ -36,6 +36,11 @@ class TvDiagnosticTcpServerTest {
             assertEquals("""{"error":"unauthorized"}""", request("AUTH 01234567 SNAPSHOT"))
             assertEquals("KEY 19,20,22", request("AUTH $token KEY 19,20,22"))
             assertEquals(3, dispatches.get())
+            val data = "DATA " + "x".repeat(250)
+            assertEquals(data, request("AUTH $token $data"))
+            assertEquals(4, dispatches.get())
+            assertEquals(null, request("AUTH $token KEY " + "2".repeat(250)))
+            assertEquals(4, dispatches.get())
         }
     }
 }

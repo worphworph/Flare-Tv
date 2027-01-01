@@ -716,9 +716,10 @@ internal fun MediaViewerScreen(
                                 Spacer(modifier = Modifier.weight(1f))
                                 medias.onSuccess { medias ->
                                     val current = medias.getOrNull(state.currentPage) ?: return@onSuccess
-                                    if (tv && current is UiMedia.Video && current.kind == UiMedia.Video.Kind.Video) {
+                                    val loadedSpeed = playbackSettings.speed
+                                    if (tv && current is UiMedia.Video && current.kind == UiMedia.Video.Kind.Video && loadedSpeed != null) {
                                         PlaybackSpeedMenu(
-                                            selectedSpeed = playbackSettings.speedFor(current),
+                                            selectedSpeed = loadedSpeed,
                                             onSpeedSelected = playbackSettings::selectSpeed,
                                             tv = true,
                                         )

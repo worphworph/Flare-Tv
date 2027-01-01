@@ -31,6 +31,8 @@ jobs:
           restore-keys: flare-tv-dependencies-${{ runner.os }}-
       - name: Verify server search and sorting
         run: ./gradlew :feature:login:jvmTest --tests '*InstanceDirectoryTest*' --stacktrace
+      - name: Verify diagnostic transport
+        run: ./gradlew :app:testDebugUnitTest --tests 'dev.dimension.flare.tv.TvDiagnostic*' --stacktrace
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -43,4 +45,4 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: false
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.settings.TvAccountActionRowTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest,dev.dimension.flare.ui.screen.media.TvPlaybackBarTest,dev.dimension.flare.ui.screen.media.VideoPlaybackSpeedTest --stacktrace
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.settings.TvAccountActionRowTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest,dev.dimension.flare.ui.screen.media.TvPlaybackBarTest,dev.dimension.flare.ui.screen.media.VideoPlaybackSpeedTest,dev.dimension.flare.tv.TvDiagnosticDataTest --stacktrace

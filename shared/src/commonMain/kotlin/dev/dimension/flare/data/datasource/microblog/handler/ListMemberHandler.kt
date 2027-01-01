@@ -112,6 +112,9 @@ public class ListMemberHandler(
             }.map { it.toSet() }
     }
 
+    public suspend fun readMembersPage(listId: String, pageSize: Int, request: PagingRequest): dev.dimension.flare.data.datasource.microblog.paging.PagingResult<UiProfile> =
+        loader.loadMembers(pageSize, request, listId)
+
     /** Full membership is needed before an existing member can be deselected.
      * Only member keys are retained; this never loads individual timelines. */
     public suspend fun readMemberKeys(listId: String): Set<MicroBlogKey> {

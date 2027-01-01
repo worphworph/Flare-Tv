@@ -276,6 +276,16 @@ public fun ServiceSelectionScreenContent(
                     }
                 }
             }
+            if (state.directoryCategories.isNotEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    val allCategories = listOf(composeString(ComposeUiString.service_select_all_categories)) + state.directoryCategories
+                    PlatformPicker(
+                        options = allCategories.toImmutableList(),
+                        onSelected = { index -> state.setDirectoryCategory(state.directoryCategories.getOrNull(index - 1).orEmpty()) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = screenHorizontalPadding),
+                    )
+                }
+            }
             state.instances
                 .onSuccess {
                     items(count = itemCount) {

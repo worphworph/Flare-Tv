@@ -137,6 +137,8 @@ public class ListHandler<T : UiList>(
         )
     }
 
+    public suspend fun readPage(pageSize: Int, request: PagingRequest): dev.dimension.flare.data.datasource.microblog.paging.PagingResult<T> = loader.load(pageSize, request)
+
     public suspend fun create(metaData: ListMetaData) {
         tryRun {
             loader.create(metaData)
@@ -187,6 +189,67 @@ public class ListHandler<T : UiList>(
         tryRun {
             loader.delete(listId)
         }.onSuccess {
+            database.connect {
+                database.listDao().deleteByListKey(
+                    listKey = listKey,
+                    accountType = accountType,
+                )
+                database.listDao().deletePagingByListKey(
+                    listKey = listKey,
+                    accountType = accountType,
+                )
+            }
+        }
+    }
+
+    public suspend fun readInfo(listId: String): T = loader.info(listId)
+
+    public suspend fun createChecked(metaData: ListMetaData): T {
+        val result = loader.create(metaData)
+        run {
+            database.connect {
+                database.listDao().insertAllList(
+                    listOf(
+                        DbList(
+                            listKey = MicroBlogKey(result.id, accountKey.host),
+                            accountType = accountType,
+                            content = DbList.ListContent(result),
+                        ),
+                    ),
+                )
+                database.listDao().insertAllPaging(
+                    listOf(
+                        DbListPaging(
+                            accountType = accountType,
+                            pagingKey = pagingKey,
+                            listKey = MicroBlogKey(result.id, accountKey.host),
+                        ),
+                    ),
+                )
+            }
+        }
+        return result
+    }
+
+    public suspend fun updateChecked(listId: String, metaData: ListMetaData): T {
+        val listKey = MicroBlogKey(listId, accountKey.host)
+        val result = loader.update(listId, metaData)
+        run {
+            database.connect {
+                database.listDao().updateListContent(
+                    listKey = listKey,
+                    accountType = accountType,
+                    content = DbList.ListContent(result),
+                )
+            }
+        }
+        return result
+    }
+
+    public suspend fun deleteChecked(listId: String) {
+        val listKey = MicroBlogKey(listId, accountKey.host)
+        loader.delete(listId)
+        run {
             database.connect {
                 database.listDao().deleteByListKey(
                     listKey = listKey,

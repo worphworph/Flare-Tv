@@ -71,12 +71,14 @@ internal class TvDiagnosticTcpServer(
 
     private fun readLine(input: InputStream): String? {
         val result = StringBuilder()
-        repeat(100) {
+        repeat(8192) {
             val ch = input.read()
             if (ch < 0) return null
             if (ch == 10) return result.toString()
             if (ch !in 32..126) return null
             result.append(ch.toChar())
+            // Only structured DATA requests use the expanded line limit.
+            if (result.length == 101 && !result.matches(Regex("^AUTH [0-9a-f]{64} DATA .*$"))) return null
         }
         return null
     }

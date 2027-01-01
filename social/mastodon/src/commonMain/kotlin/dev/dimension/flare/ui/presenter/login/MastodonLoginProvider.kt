@@ -95,6 +95,9 @@ public data object MastodonLoginProvider : LoginPlatformProvider {
                     platformId = platformId,
                     bannerUrl = it.proxiedThumbnail,
                     usersCount = it.totalUsers,
+                    categories = (it.categories + it.category).filter { category -> category.isNotBlank() }.distinct(),
+                    languages = (it.languages + it.language).filter { language -> language.isNotBlank() }.distinct(),
+                    activeUsersLastWeek = it.lastWeekUsers,
                 )
             }
         }.getOrDefault(emptyList())

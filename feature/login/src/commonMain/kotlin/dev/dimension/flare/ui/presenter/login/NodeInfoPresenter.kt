@@ -2,6 +2,7 @@ package dev.dimension.flare.ui.presenter.login
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,9 @@ import dev.dimension.flare.ui.model.isSuccess
 import dev.dimension.flare.ui.presenter.PresenterBase
 import dev.dimension.flare.web.shared.WebPresenter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
@@ -50,12 +54,19 @@ public class NodeInfoPresenter : PresenterBase<NodeInfoState>() {
         var filter by remember { mutableStateOf("") }
         var directoryFilter by remember { mutableStateOf("") }
         var sortByUsers by remember { mutableStateOf(false) }
+        var category by remember { mutableStateOf("") }
+        var directoryCategories by remember { mutableStateOf<ImmutableList<String>>(persistentListOf()) }
+        val categoryFlow = remember { snapshotFlow { category } }
         val directoryFlow = remember {
             snapshotFlow { directoryFilter }.debounce(250L)
         }
         // A change of ordering must not download all provider catalogs again.
         val recommendations = remember(platforms) {
             scope.async(start = CoroutineStart.LAZY) { fetchRecommendedInstances(loginPlatformRegistry) }
+        }
+        LaunchedEffect(recommendations) {
+            directoryCategories = recommendations.await().flatMap { it.instance.categories }.distinct().sorted().toImmutableList()
+            if (category.isNotEmpty() && category !in directoryCategories) category = ""
         }
         val filterFlow =
             remember {
@@ -72,9 +83,11 @@ public class NodeInfoPresenter : PresenterBase<NodeInfoState>() {
                     }.flow.cachedIn(scope),
                     filterFlow,
                     directoryFlow,
-                ) { pagingData, hostFilter, search ->
+                    categoryFlow,
+                ) { pagingData, hostFilter, search, selectedCategory ->
                     pagingData.filter {
-                        matchesInstanceQuery(it, search.ifBlank { hostFilter })
+                        matchesInstanceQuery(it, search.ifBlank { hostFilter }) &&
+                            (selectedCategory.isEmpty() || selectedCategory in it.categories)
                     }
                 }
             }.collectAsPagingItems()
@@ -99,6 +112,9 @@ public class NodeInfoPresenter : PresenterBase<NodeInfoState>() {
             override val detectedPlatformId = detectedPlatformId
             override val canNext = detectedPlatformId.isSuccess
             override val directorySortedByUsers: Boolean = sortByUsers
+            override val directoryCategory: String = category
+            override val directoryCategories: ImmutableList<String> = directoryCategories
+            override fun setDirectoryCategory(value: String) { category = value }
             override fun setDirectoryFilter(value: String) { directoryFilter = value }
             override fun setDirectorySortedByUsers(value: Boolean) { sortByUsers = value }
 
@@ -119,6 +135,9 @@ public interface NodeInfoState {
 
     public fun setFilter(value: String)
     public val directorySortedByUsers: Boolean
+    public val directoryCategories: ImmutableList<String>
+    public val directoryCategory: String
+    public fun setDirectoryCategory(value: String)
     public fun setDirectoryFilter(value: String)
     public fun setDirectorySortedByUsers(value: Boolean)
 }
@@ -139,15 +158,17 @@ private class LoginRecommendInstancePagingSource(
 
 private val instanceWhitespace = Regex("\\s+")
 
-internal fun matchesInstanceQuery(instance: UiInstance, query: String): Boolean =
+public fun matchesInstanceQuery(instance: UiInstance, query: String): Boolean =
     query.trim().split(instanceWhitespace).filter { it.isNotBlank() }.all { token ->
         instance.name.contains(token, ignoreCase = true) ||
             instance.domain.contains(token, ignoreCase = true) ||
             instance.description.orEmpty().contains(token, ignoreCase = true) ||
-            instance.platformDisplayName.contains(token, ignoreCase = true)
+            instance.platformDisplayName.contains(token, ignoreCase = true) ||
+            instance.categories.any { it.contains(token, ignoreCase = true) } ||
+            instance.languages.any { it.equals(token, ignoreCase = true) }
     }
 
-internal fun orderRecommendedInstances(
+public fun orderRecommendedInstances(
     recommendations: List<RecommendedInstance>,
     sortByUsers: Boolean,
 ): List<UiInstance> {
