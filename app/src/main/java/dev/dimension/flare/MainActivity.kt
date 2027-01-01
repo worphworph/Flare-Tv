@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         ComposeUiFlags.isMediaQueryIntegrationEnabled = true
         ComposeRuntimeFlags.isLinkBufferComposerEnabled = true
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DEBUG && !TvDiagnosticSession.enabled) {
+        if (BuildConfig.APPLICATION_ID.endsWith(".tv") && !TvDiagnosticSession.enabled) {
             TvDiagnosticSession.loadPairing(this)
             TvDiagnosticSession.clear(this)
         }
@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (BuildConfig.DEBUG && event.action == KeyEvent.ACTION_DOWN) TvDiagnosticSession.navigationKey(event.keyCode)
+        if (BuildConfig.APPLICATION_ID.endsWith(".tv") && event.action == KeyEvent.ACTION_DOWN) TvDiagnosticSession.navigationKey(event.keyCode)
         return super.dispatchKeyEvent(event)
     }
 
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.APPLICATION_ID.endsWith(".tv")) {
             TvDiagnosticSession.attachFrameWindow(window)
             TvDiagnosticSession.setForeground(this, true)
         }
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.APPLICATION_ID.endsWith(".tv")) {
             TvDiagnosticSession.setForeground(this, false)
             TvDiagnosticSession.attachFrameWindow(null)
         }

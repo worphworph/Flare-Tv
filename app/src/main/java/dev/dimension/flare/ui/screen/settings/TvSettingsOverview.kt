@@ -95,7 +95,7 @@ internal fun TvSettingsOverview(
         TvSettingsOption(stringResource(R.string.settings_plugins_title), stringResource(R.string.settings_plugins_subtitle), FontAwesomeIcons.Solid.PuzzlePiece, toPlugins),
         TvSettingsOption(stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_subtitle), FontAwesomeIcons.Solid.CircleInfo, toAbout),
     )
-    val diagnostic = if (BuildConfig.DEBUG) {
+    val diagnostic = if (BuildConfig.APPLICATION_ID.endsWith(".tv")) {
         val diagnosticStatus = TvDiagnosticSession.pairingCode?.let { stringResource(R.string.tv_diagnostics_code, it) }
             ?: stringResource(if (TvDiagnosticSession.paired) R.string.tv_diagnostics_paired_status else R.string.tv_diagnostics_description)
         listOf(

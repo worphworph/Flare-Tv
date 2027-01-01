@@ -82,6 +82,7 @@ android {
             }
         }
         release {
+            applicationIdSuffix = ".tv"
             optimization {
                 enable = true
             }

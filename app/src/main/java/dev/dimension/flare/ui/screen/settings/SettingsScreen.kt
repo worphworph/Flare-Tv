@@ -137,7 +137,7 @@ internal fun SettingsScreen(
                     .padding(horizontal = screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (BuildConfig.DEBUG) {
+            if (BuildConfig.APPLICATION_ID.endsWith(".tv")) {
                 SegmentedListItem(
                     onClick = {
                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
