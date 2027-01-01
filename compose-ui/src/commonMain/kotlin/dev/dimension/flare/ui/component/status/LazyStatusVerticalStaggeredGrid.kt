@@ -46,7 +46,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -204,9 +203,7 @@ public fun LazyStatusVerticalStaggeredGrid(
         } else {
             modifier
         }
-    val previewTextMeasurer = if (tv && !isGallery && !tvReadingScroll) rememberTextMeasurer(cacheSize = 32) else null
     CompositionLocalProvider(
-        LocalTvPreviewTextMeasurer provides previewTextMeasurer,
         LocalIsScrollingInProgress provides state.isScrollInProgress,
         LocalTvReadingTargets provides readingTargets.takeIf { tv && tvReadingScroll },
         LocalTimelinePlayback provides playback,

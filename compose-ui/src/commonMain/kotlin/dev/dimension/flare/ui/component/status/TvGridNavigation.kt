@@ -97,6 +97,16 @@ public object TvLanePolicy {
         return offset.toFloat()
     }
 
+    /** A short press centers the full card, not merely its visible fragment.
+     * A card taller than the viewport cannot be centered without hiding its
+     * leading edge; keep directional reading for those exceptional cards. */
+    public fun centerDistance(item: TvLaneItem, start: Int, end: Int, down: Boolean): Float =
+        if (item.height >= (end - start).coerceAtLeast(1)) {
+            revealDistance(item, start, end, down)
+        } else {
+            item.top + item.height / 2f - (start + (end - start) / 2f)
+        }
+
     public fun cardReadStep(item: TvLaneItem, start: Int, end: Int, down: Boolean): Float {
         val height = (end - start).coerceAtLeast(1)
         val remaining = if (down) item.bottom - end else start - item.top
@@ -113,9 +123,14 @@ public object TvLanePolicy {
             ?: candidates.minByOrNull { min(abs(it.top - pivot), abs(it.bottom - pivot)) }
     }
 
-    public fun releaseTarget(items: List<TvLaneItem>, lane: Int, start: Int, end: Int, preferred: Int?): TvLaneItem? {
+    public fun releaseTarget(
+        items: List<TvLaneItem>, lane: Int, start: Int, end: Int, preferred: Int?,
+        atStart: Boolean = false, atEnd: Boolean = false,
+    ): TvLaneItem? {
         val middle = start + (end - start) / 2
         val visible = items.filter { it.lane == lane && it.bottom > start && it.top < end }
+        if (atStart) return visible.minByOrNull { it.index }
+        if (atEnd) return visible.maxByOrNull { it.index }
         val current = visible.firstOrNull { it.index == preferred }
         if (current != null && middle >= current.top && middle < current.bottom) return current
         return visible.firstOrNull { middle >= it.top && middle < it.bottom }
@@ -369,11 +384,16 @@ internal class TvGridNavigation(
                     withFrameNanos { }
                     if (heldKey != null) return@launch
                     val layout = state.layoutInfo
-                    val target = TvLanePolicy.releaseTarget(items(), lane, layout.viewportStartOffset, layout.viewportEndOffset, itemFor(itemKey)?.index)
+                    val atStart = key == Key.DirectionUp && !state.canScrollBackward
+                    val atEnd = key == Key.DirectionDown && !state.canScrollForward
+                    val target = TvLanePolicy.releaseTarget(
+                        items(), lane, layout.viewportStartOffset, layout.viewportEndOffset,
+                        itemFor(itemKey)?.index, atStart = atStart, atEnd = atEnd,
+                    )
                     if (target != null) {
                         focus(target)
                         val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-                        if (target.height < viewport) {
+                        if (!atStart && !atEnd && target.height < viewport) {
                             scroll(TvLanePolicy.revealDistance(target, layout.viewportStartOffset, layout.viewportEndOffset, key == Key.DirectionDown))
                         }
                     }
@@ -407,7 +427,17 @@ internal class TvGridNavigation(
                 previousFrame = now
                 val consumed = scrollBy(step)
                 if (abs(consumed) < 0.1f) {
-                    if (++blocked >= 3) break
+                    if (++blocked >= 3) {
+                        val boundary = if (down) !state.canScrollForward else !state.canScrollBackward
+                        if (boundary) {
+                            val edgeLayout = state.layoutInfo
+                            TvLanePolicy.releaseTarget(
+                                items(), initial.lane, edgeLayout.viewportStartOffset, edgeLayout.viewportEndOffset,
+                                currentIndex, atStart = !down, atEnd = down,
+                            )?.let { focus(it) }
+                        }
+                        break
+                    }
                 } else blocked = 0
                 val candidate = TvLanePolicy.atPivot(items(), initial.lane, pivot, currentIndex, down)
                 if (candidate != null && candidate.index != currentIndex && focus(candidate) != null) {
@@ -500,7 +530,7 @@ internal class TvGridNavigation(
         horizontalPair = null
         val down = key == Key.DirectionDown
         val canScroll = if (down) state.canScrollForward else state.canScrollBackward
-        val read = TvLanePolicy.cardReadStep(current, start, end, down)
+        val read = if (current.height >= end - start) TvLanePolicy.cardReadStep(current, start, end, down) else 0f
         if (read != 0f && canScroll) {
             scroll(read)
             return itemKey
@@ -517,16 +547,11 @@ internal class TvGridNavigation(
         }
         if (target == null) return itemKey
         val targetKey = focus(target) ?: return itemKey
-        // The target is now partially visible; only this controller animates.
+        // Only the manual controller animates: use full layout geometry once.
+        // Native focus auto-scroll is suppressed for cards already in the viewport.
         val now = state.layoutInfo
         val focused = itemFor(targetKey) ?: target
-        scroll(TvLanePolicy.revealDistance(focused, now.viewportStartOffset, now.viewportEndOffset, down))
-        withFrameNanos { }
-        val settledLayout = state.layoutInfo
-        val settled = itemFor(targetKey)
-        if (settled != null && settled.height < settledLayout.viewportEndOffset - settledLayout.viewportStartOffset) {
-            scroll(TvLanePolicy.revealDistance(settled, settledLayout.viewportStartOffset, settledLayout.viewportEndOffset, down))
-        }
+        scroll(TvLanePolicy.centerDistance(focused, now.viewportStartOffset, now.viewportEndOffset, down))
         return targetKey
     }
 }

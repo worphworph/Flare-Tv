@@ -1,5 +1,6 @@
 package dev.dimension.flare.ui.component.status
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import dev.dimension.flare.ui.component.platform.PlatformText
@@ -45,7 +47,7 @@ import dev.dimension.flare.ui.component.UnderlinedTabs
 import dev.dimension.flare.ui.component.platform.PlatformDropdownMenu
 import dev.dimension.flare.ui.component.platform.PlatformDropdownMenuItem
 import dev.dimension.flare.ui.component.platform.PlatformTextButton
-import dev.dimension.flare.ui.component.platform.PlatformIconButton
+import dev.dimension.flare.ui.component.tvMenuFocus
 import dev.dimension.flare.ui.model.UiState
 import dev.dimension.flare.ui.model.UiProfile
 import dev.dimension.flare.ui.model.ClickEvent
@@ -327,13 +329,13 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
         if (mediaIndex >= 0 || links.isNotEmpty() || authors.isNotEmpty() || translationTargets.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (mediaIndex >= 0) {
-                    PlatformIconButton(onClick = { current.openMedia(mediaIndex, uri::openUri) }, modifier = Modifier.testTag("tv-post-media")) {
+                    TvDetailActionButton(onClick = { current.openMedia(mediaIndex, uri::openUri) }, modifier = Modifier.testTag("tv-post-media")) {
                         FAIcon(FontAwesomeIcons.Solid.Images, composeString(ComposeUiString.tv_post_media), Modifier.size(24.dp))
                     }
                 }
                 if (links.isNotEmpty()) {
                     Box {
-                        PlatformIconButton(onClick = { expanded = true }, modifier = Modifier.testTag("tv-post-links")) {
+                        TvDetailActionButton(onClick = { expanded = true }, modifier = Modifier.testTag("tv-post-links")) {
                             FAIcon(FontAwesomeIcons.Solid.Link, composeString(ComposeUiString.tv_post_links) + " (" + links.size + ")", Modifier.size(24.dp))
                         }
                         PlatformDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
@@ -346,7 +348,7 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
                 }
                 if (authors.isNotEmpty()) {
                     Box {
-                        PlatformIconButton(
+                        TvDetailActionButton(
                             onClick = { authorsExpanded = true },
                             modifier = Modifier.testTag("tv-post-users"),
                         ) {
@@ -368,7 +370,7 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
                     }
                 }
                 if (translationTargets.isNotEmpty()) {
-                    PlatformIconButton(
+                    TvDetailActionButton(
                         onClick = {
                             batchStatusTranslationEvents(availableTranslations.map { it.event })?.let { batch ->
                                 requested = requested + availableTranslations
@@ -384,4 +386,18 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
         }
         if (current.hasVisiblePostActions(appearance, isDetail = true)) StatusActions(current.actions, modifier = Modifier.fillMaxWidth())
     }
+}
+
+
+@Composable
+private fun TvDetailActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier = modifier.size(48.dp).tvMenuFocus(true).clickable(
+            interactionSource = null,
+            indication = null,
+            role = Role.Button,
+            onClick = onClick,
+        ),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }

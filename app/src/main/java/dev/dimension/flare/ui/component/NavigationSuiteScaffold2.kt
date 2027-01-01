@@ -43,6 +43,7 @@ import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVertica
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.ModalWideNavigationRail
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
@@ -778,7 +779,8 @@ private fun NavigationSuiteSegmentedDefaultItem(
     itemsCount: Int,
     contentPadding: PaddingValues = ListItemDefaults.ContentPadding,
 ) {
-    SegmentedListItem(
+    TvRailFocusOnly {
+        SegmentedListItem(
         content = {
             item.label?.invoke()
         },
@@ -795,7 +797,8 @@ private fun NavigationSuiteSegmentedDefaultItem(
                 .padding(horizontal = 16.dp)
                 .tvMenuFocus(LocalTvNavigation.current),
         contentPadding = contentPadding,
-    )
+        )
+    }
 }
 
 @Composable
@@ -866,7 +869,8 @@ private fun NavigationSuiteAdaptiveDefaultItem(
     actualLayoutType: NavigationSuiteType,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem(
+    TvRailFocusOnly {
+        androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem(
         modifier = item.modifier.then(modifier).tvMenuFocus(LocalTvNavigation.current),
         selected = item.selected,
         onClick = item.onClick,
@@ -876,7 +880,19 @@ private fun NavigationSuiteAdaptiveDefaultItem(
         interactionSource = item.interactionSource,
         navigationSuiteType = actualLayoutType,
         badge = item.badge,
-    )
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TvRailFocusOnly(content: @Composable () -> Unit) {
+    if (LocalTvNavigation.current) {
+        // Preserve selection colors; the custom outer border is the only D-pad focus indicator.
+        CompositionLocalProvider(LocalRippleConfiguration provides null, content = content)
+    } else {
+        content()
+    }
 }
 
 private sealed interface NavigationSuiteItem {

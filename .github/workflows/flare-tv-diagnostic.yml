@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 45
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-      BUILD_VERSION: 1.8.3-tv14
-      BUILD_NUMBER: 183014
+      BUILD_VERSION: 1.8.3-tv15
+      BUILD_NUMBER: 183015
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -68,7 +68,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvSplitKeepsReplyControlsOutsideScrollingList,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvLinksArePickableAndDuplicateUrlsAreGrouped,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvToolbarGroupsRealAuthorsAndTranslationRequests,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvToolbarFollowsCurrentlyOpenedReplyNotPriorRoot,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvVideoReplyShortOkOpensFullPostInsteadOfVideo,dev.dimension.flare.ui.screen.settings.TvColorSamplerTest,dev.dimension.flare.ui.screen.settings.TvAppearanceSliderTest,dev.dimension.flare.ui.screen.settings.PostLineSpacingItemTest,dev.dimension.flare.ui.screen.media.VideoPlaybackSpeedTest,dev.dimension.flare.ui.screen.home.TvTopRefreshFocusTest,dev.dimension.flare.ui.screen.home.Tv13CardInteractionTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest,dev.dimension.flare.ui.screen.list.TvListControlsTest --stacktrace
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvSplitKeepsReplyControlsOutsideScrollingList,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvLinksArePickableAndDuplicateUrlsAreGrouped,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvToolbarGroupsRealAuthorsAndTranslationRequests,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvToolbarFollowsCurrentlyOpenedReplyNotPriorRoot,dev.dimension.flare.ui.screen.status.StatusDetailScreenContentTest#tvVideoReplyShortOkOpensFullPostInsteadOfVideo,dev.dimension.flare.ui.screen.settings.TvColorSamplerTest,dev.dimension.flare.ui.screen.settings.TvAppearanceSliderTest,dev.dimension.flare.ui.screen.settings.PostLineSpacingItemTest,dev.dimension.flare.ui.screen.media.VideoPlaybackSpeedTest,dev.dimension.flare.ui.screen.home.TvTopRefreshFocusTest,dev.dimension.flare.ui.screen.home.Tv13CardInteractionTest,dev.dimension.flare.ui.screen.home.TvCenterNavigationTest,dev.dimension.flare.ui.screen.settings.TvManageTabRowTest,dev.dimension.flare.ui.screen.list.TvListControlsTest --stacktrace && adb logcat -d -s FlareTvPerf:I '*:S'
       - name: Report failed TV test cases
         if: failure()
         run: |
@@ -93,15 +93,15 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signing-report.txt
           grep -Fi "54c83fd910ad3c969d4f52cd0b5d9d9ae818874cec24d308b2ccaa19d7439ba1" signing-report.txt
-          cp "$APK" Flare-TV-1.8.3-tv14.apk
-          sha256sum Flare-TV-1.8.3-tv14.apk > Flare-TV-1.8.3-tv14.apk.sha256
-          cat Flare-TV-1.8.3-tv14.apk.sha256
+          cp "$APK" Flare-TV-1.8.3-tv15.apk
+          sha256sum Flare-TV-1.8.3-tv15.apk > Flare-TV-1.8.3-tv15.apk.sha256
+          cat Flare-TV-1.8.3-tv15.apk.sha256
       - uses: actions/upload-artifact@v7
         with:
-          name: flare-tv-1.8.3-tv14
+          name: flare-tv-1.8.3-tv15
           path: |
-            Flare-TV-1.8.3-tv14.apk
-            Flare-TV-1.8.3-tv14.apk.sha256
+            Flare-TV-1.8.3-tv15.apk
+            Flare-TV-1.8.3-tv15.apk.sha256
           if-no-files-found: error
       - name: Delete signing files
         if: always()

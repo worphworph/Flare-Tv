@@ -3,7 +3,7 @@ package dev.dimension.flare.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import dev.dimension.flare.ui.theme.PlatformTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,10 +14,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 
 /** Visible D-pad focus; independent from the selected navigation item's indicator. */
-internal fun Modifier.tvMenuFocus(enabled: Boolean): Modifier =
+public fun Modifier.tvMenuFocus(enabled: Boolean): Modifier =
     if (!enabled) this else composed {
         var focused by remember { mutableStateOf(false) }
-        val contrast = MaterialTheme.colorScheme.onSurface
+        val contrast = PlatformTheme.colorScheme.onCard
         val shape = RoundedCornerShape(10.dp)
         Modifier
             .onFocusChanged { focused = it.hasFocus }

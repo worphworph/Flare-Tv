@@ -49,6 +49,14 @@ class TvNavigationPolicyTest {
         assertTrue(TvLanePolicy.animationMillis(600f, 900) > TvLanePolicy.animationMillis(20f, 900))
     }
 
+    @Test fun shortPressCentersFullCardEvenWhenClippedAtEitherEdge() {
+        assertEquals(-350f, TvLanePolicy.centerDistance(TvLaneItem(1, 0, -50, 300), 0, 900, false), 0.01f)
+        assertEquals(350f, TvLanePolicy.centerDistance(TvLaneItem(2, 0, 700, 200), 0, 900, true), 0.01f)
+        assertEquals(0f, TvLanePolicy.centerDistance(TvLaneItem(3, 0, 300, 300), 0, 900, true), 0.01f)
+        assertEquals(600f, TvLanePolicy.centerDistance(TvLaneItem(4, 0, 600, 1100), 0, 900, true), 0.01f)
+        assertEquals(-200f, TvLanePolicy.centerDistance(TvLaneItem(5, 0, -400, 1100), 0, 900, false), 0.01f)
+    }
+
     @Test fun continuousScrollStaysInLaneAndNeverMovesBackward() {
         val a = TvLaneItem(4, 0, -30, 120)
         val b = TvLaneItem(6, 0, 100, 200)
@@ -64,6 +72,16 @@ class TvNavigationPolicyTest {
         val below = TvLaneItem(3, 0, 700, 300)
         assertEquals(center, TvLanePolicy.releaseTarget(listOf(old, center, below), 0, 0, 900, old.index))
         assertEquals(center, TvLanePolicy.releaseTarget(listOf(old, center, below), 0, 0, 900, center.index))
+    }
+
+    @Test fun releasingAtBoundaryKeepsShortFirstOrLastCardInsteadOfCenterCard() {
+        val first = TvLaneItem(0, 0, 0, 70)
+        val middle = TvLaneItem(1, 0, 74, 600)
+        val last = TvLaneItem(2, 0, 678, 222)
+        val visible = listOf(first, middle, last)
+        assertEquals(middle, TvLanePolicy.releaseTarget(visible, 0, 0, 900, middle.index))
+        assertEquals(first, TvLanePolicy.releaseTarget(visible, 0, 0, 900, middle.index, atStart = true))
+        assertEquals(last, TvLanePolicy.releaseTarget(visible, 0, 0, 900, middle.index, atEnd = true))
     }
 
     @Test fun followingSearchMatchesOnlyLocalNameAndHandle() {

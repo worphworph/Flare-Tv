@@ -2,13 +2,10 @@ package dev.dimension.flare.ui.component.status
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -76,14 +73,10 @@ internal fun normalizeTvRichParagraphs(text: UiRichText): UiRichText {
 }
 
 
-// One small cache per TV grid, including cards prepared by the lazy grid's existing prefetch.
-internal val LocalTvPreviewTextMeasurer = staticCompositionLocalOf<TextMeasurer?> { null }
-
 /** Use real gaps between paragraphs and actual remaining pixel height, not blank text lines. */
 @Composable
 internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float, maxHeight: Dp, modifier: Modifier = Modifier, preferredHeight: Dp? = null) {
     val paragraphs = remember(value) { tvPreviewParagraphs(value).filter { it.isNotBlank() } }
-    val textMeasurer = LocalTvPreviewTextMeasurer.current ?: rememberTextMeasurer(cacheSize = 8)
     val gap = with(LocalDensity.current) { if (style.fontSize.isSp) style.fontSize.toDp() * spacing.coerceIn(0f, 1.5f) else 0.dp }
     SubcomposeLayout(modifier) { constraints ->
         val width = constraints.maxWidth
@@ -99,50 +92,31 @@ internal fun TvParagraphPreview(value: String, style: TextStyle, spacing: Float,
             val available = cap - top
             if (available <= 0) break
             val limit = Constraints(0, width, 0, available)
-            // Never compose and lay out an entire off-screen paragraph just to find out
-            // whether it fits. The 4dp lower estimate is deliberately conservative:
-            // the actual height constraint remains the source of truth.
-            val lineBudget = available / 4.dp.roundToPx().coerceAtLeast(1) + 2
-            val measured = textMeasurer.measure(
-                text = AnnotatedString(paragraph),
-                style = style,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = lineBudget,
-                constraints = limit,
-                skipCache = paragraph.length > 8192,
-            )
-            val naturalHeight = measured.size.height
-            val fits = !measured.didOverflowHeight
+            val natural = subcompose("full-$index") {
+                PlatformText(paragraph, style = style)
+            }.single().measure(Constraints(0, width, 0, Constraints.Infinity))
+            val fits = natural.height <= available
             // Avoid starting another long paragraph when the previous full paragraph
             // already ends close to the media's lower edge.
             if (!fits && index > 0 && boundaryFloor != null && used >= boundaryFloor) {
                 val lastTop = children.last().second
-                val previousLineBudget = (cap - lastTop) / 4.dp.roundToPx().coerceAtLeast(1) + 2
                 val previous = subcompose("end-${index - 1}") {
-                    PlatformText(
-                        paragraphs[index - 1] + "…",
-                        style = style,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = previousLineBudget,
-                    )
+                    PlatformText(paragraphs[index - 1] + "…", style = style, overflow = TextOverflow.Ellipsis)
                 }.single().measure(Constraints(0, width, 0, cap - lastTop))
                 children[children.lastIndex] = previous to lastTop
                 used = lastTop + previous.height
                 break
             }
-            val naturalEnd = top + naturalHeight
+            val naturalEnd = top + natural.height
             val stopAtBoundary = index < paragraphs.lastIndex && (
                 (preferred != null && naturalEnd >= preferred) ||
-                    naturalHeight + gapPx + linePx > available
+                    natural.height + gapPx + linePx > available
                 )
-            val child = subcompose("visible-$index") {
-                PlatformText(
-                    text = if (fits && stopAtBoundary) "$paragraph…" else paragraph,
-                    style = style,
-                    overflow = if (fits && !stopAtBoundary) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    maxLines = lineBudget,
-                )
-            }.single().measure(limit)
+            val child = if (fits && !stopAtBoundary) natural else {
+                subcompose("clipped-$index") {
+                    PlatformText(if (fits) "$paragraph…" else paragraph, style = style, overflow = TextOverflow.Ellipsis)
+                }.single().measure(limit)
+            }
             children.add(child to top)
             used = top + child.height
             if (!fits || stopAtBoundary) break
