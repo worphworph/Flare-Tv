@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -60,6 +63,12 @@ import dev.dimension.flare.ui.component.platform.LocalWindowSizeClass
 import dev.dimension.flare.ui.component.platform.calculateWindowSizeClass
 import dev.dimension.flare.ui.component.resolveText
 import dev.dimension.flare.ui.model.ClickEvent
+import dev.dimension.flare.ui.model.TranslationBarState
+import dev.dimension.flare.ui.model.StatusTranslationAction
+import dev.dimension.flare.ui.model.StatusTranslationRequest
+import dev.dimension.flare.ui.model.statusTranslationClickEvent
+import dev.dimension.flare.ui.model.statusTranslationRequests
+import dev.dimension.flare.ui.route.DeeplinkRoute
 import dev.dimension.flare.ui.model.UiHandle
 import dev.dimension.flare.ui.model.UiIcon
 import dev.dimension.flare.ui.model.UiNumber
@@ -70,6 +79,7 @@ import dev.dimension.flare.ui.model.UiTranslatableText
 import dev.dimension.flare.ui.model.asText
 import dev.dimension.flare.ui.model.asType
 import dev.dimension.flare.ui.model.createSampleUser
+import dev.dimension.flare.ui.model.toUiImage
 import dev.dimension.flare.ui.presenter.status.StatusContextPresenter
 import dev.dimension.flare.ui.render.toUi
 import dev.dimension.flare.ui.render.toUiPlainText
@@ -182,6 +192,112 @@ class StatusDetailScreenContentTest {
         compose.onNodeWithTag("tv-post-links").assertIsDisplayed().performClick()
         compose.onNode(hasText("Video") and hasAnyAncestor(isPopup())).assertIsDisplayed()
         compose.onNode(hasText("Profile") and hasAnyAncestor(isPopup())).assertIsDisplayed()
+    }
+
+    @Test
+    fun tvToolbarGroupsRealAuthorsAndTranslationRequests() {
+        val root = post("xQt", "x.com", "root", "Root author", "Root text").copy(
+            translationBar = TranslationBarState(TranslationBarState.Status.Idle, clickEvent = statusTranslationClickEvent(StatusTranslationRequest(
+                AccountType.Specific(MicroBlogKey("test-viewer", "x.com")), MicroBlogKey("root", "x.com"), StatusTranslationAction.Translate))),
+        )
+        val quote = post("xQt", "x.com", "quote", "Quoted author", "Quote text").copy(
+            translationBar = TranslationBarState(TranslationBarState.Status.Idle, clickEvent = statusTranslationClickEvent(StatusTranslationRequest(
+                AccountType.Specific(MicroBlogKey("test-viewer", "x.com")), MicroBlogKey("quote", "x.com"), StatusTranslationAction.Translate))),
+        )
+        val repostActor = profile("xQt", "x.com", "Repost actor")
+        val item = UiTimelineV2.TimelinePostItem(root, UiTimelineV2.PostPresentation(
+            quotes = persistentListOf(quote, quote),
+            message = UiTimelineV2.Message(
+                user = repostActor,
+                statusKey = root.statusKey,
+                icon = UiIcon.Retweet,
+                type = UiTimelineV2.Message.Type.Localized(UiTimelineV2.Message.Type.Localized.MessageId.Repost),
+                createdAt = root.createdAt,
+                clickEvent = ClickEvent.Noop,
+                accountType = root.accountType,
+            ),
+        ))
+        val opened = mutableListOf<String>()
+        show(
+            root = root, primaryTab = UiStrings.Replies, secondaryTab = UiStrings.Quotes,
+            filterOptions = listOf(UiStrings.Relevance),
+            contents = mapOf(UiStrings.Relevance to page(root, "replies", "Reply", "Another reply")),
+            size = DpSize(1200.dp, 675.dp), tv = true,
+            rootItem = item, showTranslate = true,
+            uriHandler = object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            },
+        )
+        compose.onNodeWithTag("tv-post-users").assertIsDisplayed().performClick()
+        val inPopup = hasAnyAncestor(isPopup())
+        compose.onAllNodes(hasText("Root author") and inPopup).assertCountEquals(1)
+        compose.onAllNodes(hasText("Quoted author") and inPopup).assertCountEquals(1)
+        compose.onAllNodes(hasText("Repost actor") and inPopup).assertCountEquals(1)
+        compose.onNode(hasText("Quoted author") and inPopup).assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            val route = DeeplinkRoute.parse(opened.single()) as DeeplinkRoute.Profile.User
+            assertEquals(quote.user?.key, route.userKey)
+            opened.clear()
+        }
+
+        compose.onNodeWithTag("tv-post-translation").assertIsDisplayed().performClick()
+        // Fake provider leaves its Bars in Idle; repeated OK must not dispatch duplicate requests.
+        compose.onNodeWithTag("tv-post-translation").performClick()
+        compose.runOnIdle {
+            assertEquals(1, opened.size)
+            assertEquals(listOf(root.statusKey, quote.statusKey), ClickEvent.Deeplink(opened.single()).statusTranslationRequests().map { it.statusKey })
+        }
+    }
+
+    @Test
+    fun tvToolbarFollowsCurrentlyOpenedReplyNotPriorRoot() {
+        val root = post("xQt", "x.com", "root", "Root author", "Root text").copy(
+            translationBar = TranslationBarState(TranslationBarState.Status.Idle, clickEvent = statusTranslationClickEvent(StatusTranslationRequest(
+                AccountType.Specific(MicroBlogKey("test-viewer", "x.com")), MicroBlogKey("root", "x.com"), StatusTranslationAction.Translate))),
+        )
+        val reply = post("xQt", "x.com", "reply", "Reply author", "Reply text").copy(
+            images = persistentListOf(requireNotNull("https://example.com/picture.jpg".toUiImage())),
+            content = UiTranslatableText(uiRichTextOf(listOf(RenderContent.Text(persistentListOf(
+                RenderRun.Text("Reply link", RenderTextStyle(link = "https://example.com/reply")),
+            ))))),
+            translationBar = TranslationBarState(TranslationBarState.Status.Idle, clickEvent = statusTranslationClickEvent(StatusTranslationRequest(
+                AccountType.Specific(MicroBlogKey("test-viewer", "x.com")), MicroBlogKey("reply", "x.com"), StatusTranslationAction.Translate))),
+        )
+        val opened = mutableListOf<String>()
+        val selected = mutableStateOf<UiTimelineV2>(root)
+        show(
+            root = root, primaryTab = UiStrings.Replies, secondaryTab = UiStrings.Quotes,
+            filterOptions = listOf(UiStrings.Relevance),
+            contents = mapOf(UiStrings.Relevance to page(root, "replies", "Reply", "Another reply")),
+            size = DpSize(1200.dp, 675.dp), tv = true,
+            currentItem = { selected.value },
+            showTranslate = true,
+            uriHandler = object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            },
+        )
+        compose.onNodeWithTag("tv-post-media").assertDoesNotExist()
+        compose.onNodeWithTag("tv-post-links").assertDoesNotExist()
+        compose.runOnIdle { selected.value = reply }
+        compose.onNodeWithTag("tv-post-media").assertIsDisplayed()
+        compose.onNodeWithTag("tv-post-links").assertIsDisplayed()
+        compose.onNodeWithTag("tv-post-users").performClick()
+        val inPopup = hasAnyAncestor(isPopup())
+        compose.onAllNodes(hasText("Root author") and inPopup).assertCountEquals(0)
+        compose.onNode(hasText("Reply author") and inPopup).performClick()
+        compose.runOnIdle {
+            val route = DeeplinkRoute.parse(opened.single()) as DeeplinkRoute.Profile.User
+            assertEquals(reply.user?.key, route.userKey)
+            opened.clear()
+        }
+        compose.onNodeWithTag("tv-post-translation").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(reply.statusKey), ClickEvent.Deeplink(opened.single()).statusTranslationRequests().map { it.statusKey })
+        }
     }
 
     @Test
@@ -449,6 +565,10 @@ class StatusDetailScreenContentTest {
         paneWidth: () -> Dp = { size.width },
         tabletop: () -> Boolean = { false },
         tv: Boolean = false,
+        rootItem: UiTimelineV2 = root,
+        currentItem: () -> UiTimelineV2 = { rootItem },
+        showTranslate: Boolean = false,
+        uriHandler: UriHandler? = null,
     ) {
         val flows = contents.mapValues { (_, posts) -> flowOf(posts) }
         val loading = emptyFlow<List<UiTimelineV2>>()
@@ -464,11 +584,12 @@ class StatusDetailScreenContentTest {
             SideEffect { renderedLabels = labels }
             val hasSort = activeTab == primaryTab
             val postLoaded = isPostLoaded()
+            val displayedItem = currentItem()
             val activePage = if (postLoaded) pages.getValue(if (hasSort) activeSort else activeTab) else loading.collectPagingState().value
             val state =
                 object : StatusContextPresenter.State {
-                    override val current: UiState<UiTimelineV2> = if (postLoaded) UiState.Success(root) else UiState.Loading()
-                    override val header = if (postLoaded) (parents + root).toImmutableList() else persistentListOf()
+                    override val current: UiState<UiTimelineV2> = if (postLoaded) UiState.Success(displayedItem) else UiState.Loading()
+                    override val header = if (postLoaded) (parents + displayedItem).toImmutableList() else persistentListOf()
                     override val tabs = tabs
                     override val selectedTabId = activeTab.name
                     override val filters = if (hasSort) sorts else persistentListOf()
@@ -507,12 +628,13 @@ class StatusDetailScreenContentTest {
                         CompositionLocalProvider(
                             LocalTvNavigation provides tv,
                             LocalGlobalAppearance provides GlobalAppearance(bottomBarBehavior = BottomBarBehavior.AlwaysShow),
-                            LocalTimelineAppearance provides TimelineAppearance(showTranslateButton = false),
+                            LocalTimelineAppearance provides TimelineAppearance(showTranslateButton = showTranslate),
                             LocalFoldHingeOverride provides hinge,
+                            LocalUriHandler provides (uriHandler ?: LocalUriHandler.current),
                         ) {
                             FlareTheme(darkTheme = false, dynamicColor = false) {
                                 CompositionLocalProvider(LocalWindowSizeClass provides calculateWindowSizeClass(width)) {
-                                    StatusDetailScreenContent(root.statusKey, state, onBack = {}, isRefreshing = false, onRefresh = {})
+                                    StatusDetailScreenContent(displayedItem.statusKey, state, onBack = {}, isRefreshing = false, onRefresh = {})
                                 }
                             }
                         }

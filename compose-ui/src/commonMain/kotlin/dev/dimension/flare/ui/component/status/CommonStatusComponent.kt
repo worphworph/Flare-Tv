@@ -205,7 +205,8 @@ public fun CommonStatusComponent(
             rememberSaveable { mutableStateOf(false) }
         }
         val showsBody = expanded || appearanceSettings.expandContentWarning || visibleContentWarning.all { it.isEmpty }
-        val translationBar = item.translationBar?.takeIf { appearanceSettings.showTranslateButton && !isGalleryFallback }
+        val pinnedToolbar = TvDetailPostKey(item.accountType, item.statusKey) in LocalTvPinnedDetailPostKeys.current
+        val translationBar = item.translationBar?.takeIf { appearanceSettings.showTranslateButton && !isGalleryFallback && !pinnedToolbar }
         val showsDetailTldr = isDetail && appearanceSettings.aiConfig.tldr && item.content.original.isLongText
         val hasTextContent = visibleContent.any { !it.isEmpty } || visibleContentWarning.any { !it.isEmpty }
         val hasBodyContent = hasTextContent || item.poll != null
@@ -407,6 +408,7 @@ public fun CommonStatusComponent(
                             UserCompat(
                                 user = user,
                                 isPost = true,
+                                tvSkipUserFocus = pinnedToolbar,
                                 subtitle = item.authorSubtitle,
                                 onUserClick = {
                                     user.onClicked.invoke(
@@ -425,6 +427,7 @@ public fun CommonStatusComponent(
                             UserCompat(
                                 user,
                                 isPost = true,
+                                tvSkipUserFocus = pinnedToolbar,
                                 subtitle = item.authorSubtitle,
                                 onUserClick = {
                                     user.onClicked.invoke(
@@ -442,6 +445,7 @@ public fun CommonStatusComponent(
                             CommonStatusHeaderComponent(
                                 data = user,
                                 isPost = true,
+                                tvSkipUserFocus = pinnedToolbar,
                                 subtitle = item.authorSubtitle,
                                 nameModifier = nameModifier,
                                 handleModifier = handleModifier,

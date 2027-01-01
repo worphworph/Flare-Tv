@@ -23,4 +23,5 @@
     <string name="tv13_member_select">Zaznacz</string>
     <string name="tv13_scanning_followed">Przeszukiwanie obserwowanych (wczytano %1$d)</string>
     <string name="tv13_followed_badge">Obserwowany</string>
+    <string name="tv13_lists_empty">Brak list</string>
 </resources>

@@ -19,6 +19,7 @@ import dev.dimension.flare.di.koinInject
 import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.model.PlatformRegistry
 import dev.dimension.flare.ui.model.DeeplinkEvent
+import dev.dimension.flare.ui.model.StatusTranslationAction
 import dev.dimension.flare.ui.presenter.PresenterBase
 import dev.dimension.flare.ui.route.DeeplinkRoute
 import kotlinx.collections.immutable.toImmutableMap
@@ -107,6 +108,23 @@ public class DeepLinkPresenter(
                                             statusKey = translationEvent.statusKey,
                                             mode = TranslationDisplayMode.Original,
                                         )
+                                    }
+
+                                    is DeeplinkEvent.TranslationEvent.BatchStatus -> {
+                                        translationEvent.requests.distinct().forEach { request ->
+                                            val original = request.action == StatusTranslationAction.ShowOriginal
+                                            preTranslationService.setStatusDisplayMode(
+                                                accountType = request.accountType,
+                                                statusKey = request.statusKey,
+                                                mode = if (original) TranslationDisplayMode.Original else TranslationDisplayMode.Translated,
+                                            )
+                                            if (!original) {
+                                                preTranslationService.retryStatus(
+                                                    accountType = request.accountType,
+                                                    statusKey = request.statusKey,
+                                                )
+                                            }
+                                        }
                                     }
 
                                     is DeeplinkEvent.TranslationEvent.RetryProfile -> {

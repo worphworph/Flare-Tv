@@ -511,7 +511,8 @@ private fun StatusContent(
                     data = message,
                     topMessageOnly = false,
                     isPost = true,
-                    tvSkipFocus = LocalTvNavigation.current && detailStatusKey == null &&
+                    tvSkipFocus = LocalTvNavigation.current &&
+                        (detailStatusKey == null || TvDetailPostKey(post.accountType, post.statusKey) in LocalTvPinnedDetailPostKeys.current) &&
                         (message.type as? UiTimelineV2.Message.Type.Localized)?.data ==
                             UiTimelineV2.Message.Type.Localized.MessageId.Repost,
                     modifier =

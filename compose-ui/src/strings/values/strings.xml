@@ -720,4 +720,5 @@
     <string name="notification_actor_summary_others">%1$s and %2$d others</string>
     <string name="tv_post_media">Media</string>
     <string name="tv_post_links">Links</string>
+    <string name="tv_post_users">Users</string>
 </resources>

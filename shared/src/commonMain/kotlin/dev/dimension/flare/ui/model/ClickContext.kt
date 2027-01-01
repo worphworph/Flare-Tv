@@ -2,6 +2,7 @@ package dev.dimension.flare.ui.model
 
 import dev.dimension.flare.data.datasource.microblog.PostEvent
 import dev.dimension.flare.model.MicroBlogKey
+import dev.dimension.flare.model.AccountType
 import dev.dimension.flare.ui.route.DeeplinkRoute
 import dev.dimension.flare.ui.route.toUri
 import kotlinx.serialization.Serializable
@@ -99,3 +100,42 @@ public val ClickEvent.onClicked: ClickContext.() -> Unit
             }
         }
     }
+
+/** Explicit status-only request; aggregation does not admit post or profile mutation events. */
+@Serializable
+public data class StatusTranslationRequest(
+    val accountType: AccountType,
+    val statusKey: MicroBlogKey,
+    val action: StatusTranslationAction,
+)
+
+@Serializable
+public enum class StatusTranslationAction { Translate, Retry, ShowOriginal }
+
+public fun ClickEvent.statusTranslationRequests(): List<StatusTranslationRequest> {
+    val event = (this as? ClickEvent.Deeplink)?.let { DeeplinkEvent.parse(it.url)?.translationEvent }
+    return when (event) {
+        is DeeplinkEvent.TranslationEvent.TranslateStatus -> listOf(StatusTranslationRequest(event.accountType, event.statusKey, StatusTranslationAction.Translate))
+        is DeeplinkEvent.TranslationEvent.RetryStatus -> listOf(StatusTranslationRequest(event.accountType, event.statusKey, StatusTranslationAction.Retry))
+        is DeeplinkEvent.TranslationEvent.ShowOriginalStatus -> listOf(StatusTranslationRequest(event.accountType, event.statusKey, StatusTranslationAction.ShowOriginal))
+        is DeeplinkEvent.TranslationEvent.BatchStatus -> event.requests
+        else -> emptyList()
+    }
+}
+
+public fun statusTranslationClickEvent(request: StatusTranslationRequest): ClickEvent =
+    ClickEvent.Deeplink(DeeplinkEvent(translationEvent = when (request.action) {
+        StatusTranslationAction.Translate -> DeeplinkEvent.TranslationEvent.TranslateStatus(request.accountType, request.statusKey)
+        StatusTranslationAction.Retry -> DeeplinkEvent.TranslationEvent.RetryStatus(request.accountType, request.statusKey)
+        StatusTranslationAction.ShowOriginal -> DeeplinkEvent.TranslationEvent.ShowOriginalStatus(request.accountType, request.statusKey)
+    }))
+
+/** One deeplink avoids losing all but the last event in the presenter's pending-URL slot. */
+public fun batchStatusTranslationEvents(events: List<ClickEvent>): ClickEvent? {
+    if (events.isEmpty()) return null
+    val requests = events.map { it.statusTranslationRequests() }
+    if (requests.any { it.isEmpty() }) return null
+    val distinct = requests.flatten().distinct()
+    return if (distinct.size == 1) statusTranslationClickEvent(distinct.single())
+    else ClickEvent.Deeplink(DeeplinkEvent(translationEvent = DeeplinkEvent.TranslationEvent.BatchStatus(distinct)))
+}

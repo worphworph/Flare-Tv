@@ -486,4 +486,5 @@
     <string name="visibility_self">Tylko ja</string>
     <string name="tv_post_media">Multimedia</string>
     <string name="tv_post_links">Linki</string>
+    <string name="tv_post_users">Użytkownicy</string>
 </resources>

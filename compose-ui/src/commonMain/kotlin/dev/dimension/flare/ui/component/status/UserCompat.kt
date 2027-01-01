@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +40,7 @@ public fun UserCompat(
     handleModifier: Modifier = Modifier,
     subtitle: String = user.handle.display,
     isPost: Boolean = false,
+    tvSkipUserFocus: Boolean = false,
     leading: @Composable (RowScope.() -> Unit)? = {
         Box(avatarModifier, propagateMinConstraints = true) {
             AvatarComponent(
@@ -50,9 +52,9 @@ public fun UserCompat(
                         user.handle.display,
                     ),
                 modifier =
-                    Modifier.clickable {
-                        onUserClick.invoke(user.key)
-                    },
+                    Modifier
+                        .then(if (tvSkipUserFocus) Modifier.focusProperties { canFocus = false } else Modifier)
+                        .clickable { onUserClick.invoke(user.key) },
             )
         }
     },
@@ -69,6 +71,7 @@ public fun UserCompat(
                 modifier =
                     Modifier
                         .weight(1f)
+                        .then(if (tvSkipUserFocus) Modifier.focusProperties { canFocus = false } else Modifier)
                         .clickable {
                             onUserClick.invoke(user.key)
                         },

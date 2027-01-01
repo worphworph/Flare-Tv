@@ -30,8 +30,6 @@ import dev.dimension.flare.ui.component.ItemPlaceHolder
 import dev.dimension.flare.ui.component.status.ListEmptyView
 import dev.dimension.flare.ui.model.UiList
 import dev.dimension.flare.ui.model.takeSuccess
-import dev.dimension.flare.ui.strings.ComposeUiString
-import dev.dimension.flare.ui.strings.composeString
 
 internal fun LazyListScope.tvListRows(
     state: AllListWithTabsPresenter.State,
@@ -43,7 +41,7 @@ internal fun LazyListScope.tvListRows(
         state.items,
         key = { it.id },
         emptyContent = {
-            ListEmptyView(text = composeString(ComposeUiString.list_empty), icon = FontAwesomeIcons.Solid.List)
+            ListEmptyView(text = stringResource(R.string.tv13_lists_empty), icon = FontAwesomeIcons.Solid.List)
         },
         errorContent = { ErrorContent(error = it, onRetry = state::refresh) },
         loadingContent = { _, _ -> ItemPlaceHolder() },

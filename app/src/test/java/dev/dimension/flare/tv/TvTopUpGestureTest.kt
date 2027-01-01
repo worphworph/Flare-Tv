@@ -42,6 +42,35 @@ class TvTopUpGestureTest {
     }
 
     @Test
+    fun shortPressDeeperScrollsAndNeverRefreshes() {
+        val gesture = TvTopUpGesture()
+        gesture.press(atTop = false)
+        assertEquals(Result.WaitForDoubleTap, gesture.release(40))
+        assertEquals(Result.ScrollUp, gesture.finishWaiting())
+        assertEquals(Result.None, gesture.finishWaiting())
+    }
+
+    @Test
+    fun doublePressDeeperOpensSelectedTabWithoutScrolling() {
+        val gesture = TvTopUpGesture()
+        gesture.press(atTop = false)
+        assertEquals(Result.WaitForDoubleTap, gesture.release(50))
+        gesture.press(atTop = false)
+        assertTrue(gesture.isSecondPress)
+        assertEquals(Result.None, gesture.finishWaiting())
+        assertEquals(Result.FocusSelectedTab, gesture.release(50))
+    }
+
+    @Test
+    fun longPressDeeperDoesNotBecomeRefresh() {
+        val gesture = TvTopUpGesture()
+        gesture.press(atTop = false)
+        repeat(5) { gesture.press(atTop = true) }
+        assertFalse(gesture.startedAtTop)
+        assertEquals(Result.ScrollUp, gesture.release(900))
+    }
+
+    @Test
     fun changingFocusCancelsPendingRefreshAndHeldRelease() {
         val gesture = TvTopUpGesture()
         gesture.press()

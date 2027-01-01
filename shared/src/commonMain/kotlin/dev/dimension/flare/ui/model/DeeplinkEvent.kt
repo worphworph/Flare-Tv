@@ -59,6 +59,9 @@ internal data class DeeplinkEvent(
         ) : TranslationEvent
 
         @Serializable
+        data class BatchStatus(val requests: List<StatusTranslationRequest>) : TranslationEvent
+
+        @Serializable
         data class TranslateProfile(
             val userKey: MicroBlogKey,
         ) : TranslationEvent

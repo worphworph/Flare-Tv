@@ -70,7 +70,7 @@ class TvTopRefreshFocusTest {
     }
 
     @Test
-    fun firstPostRefreshesAndDoubleTapReturnsToSelectedTab() {
+    fun upRefreshesAtTopScrollsDeeperAndDoubleTapReturnsToSelectedTab() {
         val refreshCount = AtomicInteger()
         val template = createSampleStatus(createSampleUser()).copy(
             user = null,
@@ -131,6 +131,23 @@ class TvTopRefreshFocusTest {
         compose.onNodeWithTag("selected-tab").assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionDown) }
         firstNode.assertIsFocused()
+        assertEquals(1, refreshCount.get())
+
+        val secondNode = compose.onNodeWithTag("timeline-item:${second.stableItemKey}")
+        secondNode.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        secondNode.assertIsFocused().performKeyInput {
+            pressKey(Key.DirectionUp)
+            pressKey(Key.DirectionUp)
+        }
+        compose.onNodeWithTag("selected-tab").assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        secondNode.assertIsFocused()
+        assertEquals(1, refreshCount.get())
+
+        secondNode.performKeyInput { pressKey(Key.DirectionUp) }
+        compose.waitUntil(timeoutMillis = 3000) {
+            runCatching { firstNode.assertIsFocused(); true }.getOrDefault(false)
+        }
         assertEquals(1, refreshCount.get())
     }
 }

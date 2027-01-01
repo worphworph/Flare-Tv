@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalUriHandler
@@ -41,6 +42,7 @@ public fun CommonStatusHeaderComponent(
     handleModifier: Modifier = Modifier,
     subtitle: String = data.handle.display,
     isPost: Boolean = false,
+    tvSkipUserFocus: Boolean = false,
     leadingContent: @Composable (RowScope.() -> Unit)? = {
         Box(avatarModifier, propagateMinConstraints = true) {
             AvatarComponent(
@@ -56,7 +58,9 @@ public fun CommonStatusHeaderComponent(
                     if (onUserClick == null) {
                         Modifier
                     } else {
-                        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { onUserClick(data.key) }
+                        Modifier
+                            .then(if (tvSkipUserFocus) Modifier.focusProperties { canFocus = false } else Modifier)
+                            .pointerHoverIcon(PointerIcon.Hand).clickable { onUserClick(data.key) }
                     },
             )
         }
@@ -71,7 +75,7 @@ public fun CommonStatusHeaderComponent(
                 color = profileNameColor(isPost),
                 textStyle = profileNameTextStyle(isPost),
                 modifier =
-                    nameModifier.profileTextClick(data.key, onUserClick),
+                    nameModifier.then(if (tvSkipUserFocus) Modifier.focusProperties { canFocus = false } else Modifier).profileTextClick(data.key, onUserClick),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -82,7 +86,7 @@ public fun CommonStatusHeaderComponent(
                 style = profileHandleTextStyle(isPost),
                 color = if (isPost) StatusComponentDefaults.secondaryColor else PlatformTheme.colorScheme.caption,
                 modifier =
-                    handleModifier.profileTextClick(data.key, onUserClick),
+                    handleModifier.then(if (tvSkipUserFocus) Modifier.focusProperties { canFocus = false } else Modifier).profileTextClick(data.key, onUserClick),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -131,18 +131,24 @@ public object TvLanePolicy {
 
 /** One complete key cycle is a press. Remote auto-repeat is never a second press. */
 public class TvTopUpGesture {
-    public enum class Result { None, WaitForDoubleTap, Refresh, FocusSelectedTab }
+    public enum class Result { None, WaitForDoubleTap, Refresh, ScrollUp, FocusSelectedTab }
 
     private enum class Phase { Idle, Pressed, Waiting, SecondPressed }
 
     private var phase = Phase.Idle
+    private var pressedAtTop = true
 
+    public val startedAtTop: Boolean get() = pressedAtTop
+    public val isSecondPress: Boolean get() = phase == Phase.SecondPressed
     public val isPressed: Boolean get() = phase == Phase.Pressed || phase == Phase.SecondPressed
     public val isWaiting: Boolean get() = phase == Phase.Waiting
 
-    public fun press() {
+    public fun press(atTop: Boolean = true) {
         phase = when (phase) {
-            Phase.Idle -> Phase.Pressed
+            Phase.Idle -> {
+                pressedAtTop = atTop
+                Phase.Pressed
+            }
             Phase.Waiting -> Phase.SecondPressed
             else -> phase
         }
@@ -152,7 +158,7 @@ public class TvTopUpGesture {
         when (phase) {
             Phase.Pressed -> if (heldMillis >= LONG_PRESS_MILLIS) {
                 phase = Phase.Idle
-                Result.Refresh
+                if (pressedAtTop) Result.Refresh else Result.ScrollUp
             } else {
                 phase = Phase.Waiting
                 Result.WaitForDoubleTap
@@ -167,7 +173,7 @@ public class TvTopUpGesture {
     public fun finishWaiting(): Result =
         if (isWaiting) {
             phase = Phase.Idle
-            Result.Refresh
+            if (pressedAtTop) Result.Refresh else Result.ScrollUp
         } else Result.None
 
     public fun cancel() {
@@ -176,6 +182,7 @@ public class TvTopUpGesture {
 
     public companion object {
         public const val DOUBLE_TAP_MILLIS: Long = 330L
+        public const val DEEPER_DOUBLE_TAP_MILLIS: Long = 240L
         public const val LONG_PRESS_MILLIS: Long = 500L
     }
 }
@@ -229,35 +236,64 @@ internal class TvGridNavigation(
             return false
         }
         if (type == KeyEventType.KeyDown) {
-            // Repeated key-downs during a hold must be swallowed, not count as taps.
-            if (topGesture.isPressed) return true
-            if (heldKey == key || (!atTop(itemKey) && !(topGesture.isWaiting && topGestureItem == itemKey))) return false
-            cancelHold()
+            // Auto-repeat is still the first physical press. A deeper hold must
+            // keep feeding the existing continuous-scroll controller.
+            if (topGesture.isPressed) return topGesture.startedAtTop || topGesture.isSecondPress
+            if (heldKey == key) return false
+            if (topGesture.isWaiting && topGestureItem != itemKey) cancelTopGesture()
+            val secondPress = topGesture.isWaiting
             topTapJob?.cancel()
             topTapJob = null
             topGestureItem = itemKey
-            topGesture.press()
+            topGesture.press(atTop(itemKey))
             topPressStarted = kotlin.time.TimeSource.Monotonic.markNow()
-            return true
+            if (secondPress || topGesture.startedAtTop) {
+                cancelHold()
+                return true
+            }
+            // Deeper first key-down starts ordinary hold detection immediately.
+            // Only a short release is deferred to distinguish a double tap.
+            return false
         }
         if (type == KeyEventType.KeyUp && topGesture.isPressed) {
-            val result = topGesture.release(topPressStarted?.elapsedNow()?.inWholeMilliseconds ?: 0L)
+            val duration = topPressStarted?.elapsedNow()?.inWholeMilliseconds ?: 0L
+            val startedAtTop = topGesture.startedAtTop
+            if (!startedAtTop && !topGesture.isSecondPress && (holding || duration >= 250L)) {
+                cancelTopGesture()
+                // Existing long-scroll release must settle focus normally.
+                return false
+            }
+            val origin = topGestureItem ?: itemKey
+            cancelHold()
+            val result = topGesture.release(duration)
             topPressStarted = null
             when (result) {
                 TvTopUpGesture.Result.WaitForDoubleTap -> {
                     topTapJob = scope.launch {
-                        delay(TvTopUpGesture.DOUBLE_TAP_MILLIS)
+                        delay(if (startedAtTop) TvTopUpGesture.DOUBLE_TAP_MILLIS else TvTopUpGesture.DEEPER_DOUBLE_TAP_MILLIS)
                         topTapJob = null
                         topGestureItem = null
-                        if (topGesture.finishWaiting() == TvTopUpGesture.Result.Refresh) onTopRefresh?.invoke()
+                        when (topGesture.finishWaiting()) {
+                            TvTopUpGesture.Result.Refresh -> onTopRefresh?.invoke()
+                            TvTopUpGesture.Result.ScrollUp -> move(origin, Key.DirectionUp)
+                            else -> Unit
+                        }
                     }
                 }
                 TvTopUpGesture.Result.Refresh -> {
                     topGestureItem = null
                     onTopRefresh?.invoke()
                 }
+                TvTopUpGesture.Result.ScrollUp -> {
+                    topGestureItem = null
+                    move(origin, Key.DirectionUp)
+                }
                 TvTopUpGesture.Result.FocusSelectedTab -> {
                     topGestureItem = null
+                    pending = null
+                    moving?.cancel()
+                    moving = null
+                    horizontalPair = null
                     onTopTabs?.invoke()
                 }
                 TvTopUpGesture.Result.None -> Unit
