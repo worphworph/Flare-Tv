@@ -17,6 +17,8 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,8 +92,8 @@ class Tv13CardInteractionTest {
         compose.waitForIdle()
         assertEquals(0, opens.get())
         assertEquals(0, replies.get())
-        compose.onNodeWithContentDescription("Fixture reply", useUnmergedTree = true)
-            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNode(hasContentDescription("Fixture reply") and hasClickAction(), useUnmergedTree = true)
+            .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.waitUntil(timeoutMillis = 3000) { replies.get() == 1 }
         assertEquals(0, opens.get())
     }

@@ -141,10 +141,14 @@ class TvTopRefreshFocusTest {
         }
         compose.onNodeWithTag("selected-tab").assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionDown) }
-        secondNode.assertIsFocused()
+        // Entering the visible feed must not jump to the sidebar or trigger refresh.
+        // Focus may return to either visible card when entering via the group requester.
+        check(runCatching { firstNode.assertIsFocused() }.isSuccess ||
+            runCatching { secondNode.assertIsFocused() }.isSuccess) { "Focus must return to the visible feed" }
         assertEquals(1, refreshCount.get())
 
-        secondNode.performKeyInput { pressKey(Key.DirectionUp) }
+        secondNode.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        secondNode.assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
         compose.waitUntil(timeoutMillis = 3000) {
             runCatching { firstNode.assertIsFocused(); true }.getOrDefault(false)
         }

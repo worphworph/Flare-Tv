@@ -15,6 +15,7 @@ import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -23,6 +24,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
@@ -110,7 +112,7 @@ import kotlin.time.Instant
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class StatusDetailScreenContentTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createComposeRule(config = ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
     private val originalMediaQueryIntegration = ComposeUiFlags.isMediaQueryIntegrationEnabled
     private var renderedLabels = emptyMap<UiStrings, String>()
