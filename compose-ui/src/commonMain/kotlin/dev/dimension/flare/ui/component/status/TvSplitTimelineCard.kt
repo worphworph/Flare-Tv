@@ -101,7 +101,6 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     val post = item.displayPost
     val uri = LocalUriHandler.current
     val navigation = LocalTvGridNavigation.current
-    val scrolling = LocalIsScrollingInProgress.current
     val single = !LocalMultipleColumns.current
     var focused by remember(item.stableItemKey) { mutableStateOf(false) }
     var zone by remember(item.stableItemKey) { mutableStateOf(TvPostZone.Whole) }
@@ -129,14 +128,19 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
     } else -1
     val media = post.images.getOrNull(mediaIndex)
     val video = media as? UiMedia.Video
+    // Only an actual video preview depends on whether the timeline is scrolling.
+    // Reading this changing local for text and still images invalidates every visible card.
+    val scrolling = if (video != null) LocalIsScrollingInProgress.current else false
     val wifi = LocalWifiState.current
     val autoplay = appearance.videoAutoplay == VideoAutoplay.ALWAYS || (appearance.videoAutoplay == VideoAutoplay.WIFI && wifi)
     var previewReady by remember(item.stableItemKey, media?.url) { mutableStateOf(false) }
-    LaunchedEffect(focused, zone, scrolling, autoplay, media?.url) {
-        previewReady = false
-        if (focused && zone != TvPostZone.Text && !scrolling && autoplay && video != null) {
-            delay(500L)
-            previewReady = true
+    if (video != null) {
+        LaunchedEffect(focused, zone, scrolling, autoplay, video.url) {
+            previewReady = false
+            if (focused && zone != TvPostZone.Text && !scrolling && autoplay) {
+                delay(500L)
+                previewReady = true
+            }
         }
     }
     val openPost = { post.onClicked.invoke(ClickContext(launcher = uri::openUri)) }
