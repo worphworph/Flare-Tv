@@ -91,7 +91,7 @@ public fun tvPostZoneAfterHorizontal(zone: TvPostZone, right: Boolean, hasMedia:
 @Composable
 internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester: FocusRequester, modifier: Modifier = Modifier) {
     val observer = LocalTvCardWorkObserver.current
-    val key = item.stableItemKey.toString()
+    val key = item.stableItemKey
     if (observer != null) SideEffect { observer(key, "card-compose", 0L) }
     val appearance = LocalTimelineAppearance.current
     val fontSizeDelta = LocalGlobalAppearance.current.fontSizeDiff
