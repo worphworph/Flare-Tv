@@ -792,7 +792,8 @@ private fun NavigationSuiteSegmentedDefaultItem(
         trailingContent = item.badge,
         modifier =
             item.modifier
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .tvMenuFocus(LocalTvNavigation.current),
         contentPadding = contentPadding,
     )
 }
@@ -866,7 +867,7 @@ private fun NavigationSuiteAdaptiveDefaultItem(
     modifier: Modifier = Modifier,
 ) {
     androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem(
-        modifier = item.modifier.then(modifier),
+        modifier = item.modifier.then(modifier).tvMenuFocus(LocalTvNavigation.current),
         selected = item.selected,
         onClick = item.onClick,
         icon = item.icon,

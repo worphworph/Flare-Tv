@@ -31,6 +31,8 @@ import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Solid
 import compose.icons.fontawesomeicons.solid.Check
 import compose.icons.fontawesomeicons.solid.Language
+import compose.icons.fontawesomeicons.solid.Images
+import compose.icons.fontawesomeicons.solid.Link
 import compose.icons.fontawesomeicons.solid.Users
 import compose.icons.fontawesomeicons.solid.ChevronDown
 import dev.dimension.flare.common.PagingState
@@ -43,6 +45,7 @@ import dev.dimension.flare.ui.component.UnderlinedTabs
 import dev.dimension.flare.ui.component.platform.PlatformDropdownMenu
 import dev.dimension.flare.ui.component.platform.PlatformDropdownMenuItem
 import dev.dimension.flare.ui.component.platform.PlatformTextButton
+import dev.dimension.flare.ui.component.platform.PlatformIconButton
 import dev.dimension.flare.ui.model.UiState
 import dev.dimension.flare.ui.model.UiProfile
 import dev.dimension.flare.ui.model.ClickEvent
@@ -324,14 +327,14 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
         if (mediaIndex >= 0 || links.isNotEmpty() || authors.isNotEmpty() || translationTargets.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (mediaIndex >= 0) {
-                    PlatformTextButton(onClick = { current.openMedia(mediaIndex, uri::openUri) }, modifier = Modifier.testTag("tv-post-media")) {
-                        PlatformText(composeString(ComposeUiString.tv_post_media))
+                    PlatformIconButton(onClick = { current.openMedia(mediaIndex, uri::openUri) }, modifier = Modifier.testTag("tv-post-media")) {
+                        FAIcon(FontAwesomeIcons.Solid.Images, composeString(ComposeUiString.tv_post_media), Modifier.size(24.dp))
                     }
                 }
                 if (links.isNotEmpty()) {
                     Box {
-                        PlatformTextButton(onClick = { expanded = true }, modifier = Modifier.testTag("tv-post-links")) {
-                            PlatformText(composeString(ComposeUiString.tv_post_links) + " (" + links.size + ")")
+                        PlatformIconButton(onClick = { expanded = true }, modifier = Modifier.testTag("tv-post-links")) {
+                            FAIcon(FontAwesomeIcons.Solid.Link, composeString(ComposeUiString.tv_post_links) + " (" + links.size + ")", Modifier.size(24.dp))
                         }
                         PlatformDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                             links.forEach { link ->
@@ -343,12 +346,11 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
                 }
                 if (authors.isNotEmpty()) {
                     Box {
-                        PlatformTextButton(
+                        PlatformIconButton(
                             onClick = { authorsExpanded = true },
                             modifier = Modifier.testTag("tv-post-users"),
                         ) {
-                            FAIcon(FontAwesomeIcons.Solid.Users, null, Modifier.size(14.dp))
-                            PlatformText(composeString(ComposeUiString.tv_post_users) + " (" + authors.size + ")", modifier = Modifier.padding(start = 4.dp))
+                            FAIcon(FontAwesomeIcons.Solid.Users, composeString(ComposeUiString.tv_post_users) + " (" + authors.size + ")", Modifier.size(24.dp))
                         }
                         PlatformDropdownMenu(authorsExpanded, onDismissRequest = { authorsExpanded = false }) {
                             authors.forEach { author ->
@@ -366,7 +368,7 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
                     }
                 }
                 if (translationTargets.isNotEmpty()) {
-                    PlatformTextButton(
+                    PlatformIconButton(
                         onClick = {
                             batchStatusTranslationEvents(availableTranslations.map { it.event })?.let { batch ->
                                 requested = requested + availableTranslations
@@ -375,8 +377,7 @@ public fun TvPinnedDetailActions(state: StatusContextPresenter.State, modifier: 
                         },
                         modifier = Modifier.testTag("tv-post-translation"),
                     ) {
-                        FAIcon(FontAwesomeIcons.Solid.Language, null, Modifier.size(14.dp))
-                        PlatformText(composeString(translationLabel), modifier = Modifier.padding(start = 4.dp))
+                        FAIcon(FontAwesomeIcons.Solid.Language, composeString(translationLabel), Modifier.size(24.dp))
                     }
                 }
             }

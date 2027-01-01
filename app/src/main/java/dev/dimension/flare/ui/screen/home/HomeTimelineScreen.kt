@@ -116,6 +116,7 @@ import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.RefreshContainer
 import dev.dimension.flare.ui.component.TabIcon
+import dev.dimension.flare.ui.component.tvMenuFocus
 import dev.dimension.flare.ui.component.adaptive.LocalAdaptiveSplitEnabled
 import dev.dimension.flare.ui.component.platform.LocalWindowSizeClass
 import dev.dimension.flare.ui.component.platform.WindowSizeClass
@@ -376,6 +377,7 @@ internal fun HomeTimelineScreen(
                                                     modifier = if (tv) Modifier
                                                         .then(if (index == pagerState.currentPage) Modifier.focusRequester(selectedTabFocus) else Modifier)
                                                         .focusProperties { down = feedFocus }
+                                                        .tvMenuFocus(true)
                                                     else Modifier,
                                                     selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                                     unselectedContentColor = LocalContentColor.current,
@@ -446,7 +448,7 @@ internal fun HomeTimelineScreen(
                     },
                     actions = {
                         if (tv) {
-                            IconButton(onClick = refreshHome, modifier = Modifier.focusProperties { down = feedFocus }) {
+                            IconButton(onClick = refreshHome, modifier = Modifier.focusProperties { down = feedFocus }.tvMenuFocus(true)) {
                                 FAIcon(FontAwesomeIcons.Solid.ArrowsRotate, contentDescription = stringResource(R.string.tv_refresh_timeline))
                             }
                         }

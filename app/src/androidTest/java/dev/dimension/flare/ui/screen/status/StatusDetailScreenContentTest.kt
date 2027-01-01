@@ -291,8 +291,17 @@ class StatusDetailScreenContentTest {
         compose.onNodeWithTag("tv-post-media").assertDoesNotExist()
         compose.onNodeWithTag("tv-post-links").assertDoesNotExist()
         compose.runOnIdle { selected.value = reply }
-        compose.onNodeWithTag("tv-post-media").assertIsDisplayed()
-        compose.onNodeWithTag("tv-post-links").assertIsDisplayed()
+        val toolbarButtons = listOf("media", "links", "users", "translation").map { action ->
+            compose.onNodeWithTag("tv-post-$action").assertIsDisplayed().fetchSemanticsNode()
+        }
+        toolbarButtons.forEach { button ->
+            assertTrue(button.config.contains(SemanticsProperties.ContentDescription))
+            assertTrue(!button.config.contains(SemanticsProperties.Text))
+        }
+        toolbarButtons.zipWithNext().forEach { (left, right) ->
+            assertTrue(left.boundsInRoot.right <= right.boundsInRoot.left)
+            assertEquals(left.boundsInRoot.center.y, right.boundsInRoot.center.y, 2f)
+        }
         compose.onNodeWithTag("tv-post-users").performClick()
         val inPopup = hasAnyAncestor(isPopup())
         compose.onAllNodes(hasText("Root author") and inPopup).assertCountEquals(0)

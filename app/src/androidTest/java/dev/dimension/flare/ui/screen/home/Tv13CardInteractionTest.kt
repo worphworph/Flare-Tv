@@ -112,6 +112,20 @@ class Tv13CardInteractionTest {
         assertTrue("Card must not grow far beyond media: $card and $media", card.height <= media.height * 1.40f)
     }
 
+    @Test fun veryLongSingleParagraphUsesTheSameCompactMediaBudget() {
+        val pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBt0AAAAASUVORK5CYII="
+        val post = createSampleStatus(createSampleUser()).copy(
+            user = null,
+            actions = persistentListOf(),
+            images = persistentListOf(UiMedia.Image(pixel, pixel, "Long paragraph media", 900f, 1600f, false)),
+            content = UiTranslatableText("Long paragraph ".repeat(1500).toUiPlainText()),
+        )
+        show(post, object : UriHandler { override fun openUri(uri: String) = Unit })
+        val card = compose.onNodeWithTag("timeline-item:${post.stableItemKey}").fetchSemanticsNode().boundsInRoot
+        val media = compose.onNodeWithContentDescription("Long paragraph media", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Long paragraph must not expand the card: $card and $media", card.height <= media.height * 1.40f)
+    }
+
     private fun show(post: UiTimelineV2.Post, handler: UriHandler) {
         val source = flowOf<List<UiTimelineV2>>(listOf(post))
         compose.setContent {

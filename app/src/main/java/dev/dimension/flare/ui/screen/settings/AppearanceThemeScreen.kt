@@ -27,11 +27,21 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +63,7 @@ import dev.dimension.flare.ui.component.FlareScaffold
 import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
+import dev.dimension.flare.ui.component.tvMenuFocus
 import dev.dimension.flare.ui.model.takeSuccess
 import dev.dimension.flare.ui.theme.first
 import dev.dimension.flare.ui.theme.item
@@ -192,6 +203,7 @@ internal fun AppearanceThemeScreen(
                 shapes = ListItemDefaults.item(),
             )
 
+            val fontSizeTitle = stringResource(R.string.settings_appearance_font_size_diff)
             val fontSizeState =
                 rememberSliderState(
                     value = globalAppearance.fontSizeDiff,
@@ -199,7 +211,6 @@ internal fun AppearanceThemeScreen(
                     trackRange = -4f..4f,
                 )
             SegmentedListItem(
-                onClick = {},
                 shapes = ListItemDefaults.item(),
                 content = {
                     Column {
@@ -222,6 +233,10 @@ internal fun AppearanceThemeScreen(
                             decreaseDescription = stringResource(R.string.settings_appearance_font_size_diff_decrease),
                             increaseDescription = stringResource(R.string.settings_appearance_font_size_diff_increase),
                             onValueChangeFinished = { state.updateFontScale(fontSizeState.value) },
+                            sliderModifier = Modifier.semantics {
+                                contentDescription = fontSizeTitle
+                                stateDescription = fontSizeState.value.roundToInt().toString()
+                            },
                         )
                     }
                 },
@@ -344,8 +359,9 @@ private fun TvAppearanceSlider(titleRes: Int, initial: Float, range: ClosedFloat
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppearanceAdjustmentSlider(
+internal fun AppearanceAdjustmentSlider(
     state: SliderState,
     decreaseDescription: String,
     increaseDescription: String,
@@ -353,6 +369,9 @@ private fun AppearanceAdjustmentSlider(
     sliderModifier: Modifier = Modifier,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
+    val tv = LocalTvNavigation.current
+    val focusManager = LocalFocusManager.current
+    var pendingDpadChange by remember(state) { mutableStateOf(false) }
     val range = state.trackRange
     val step = (range.endInclusive - range.start) / (state.steps + 1)
 
@@ -368,6 +387,7 @@ private fun AppearanceAdjustmentSlider(
                 onValueChangeFinished()
             },
             enabled = state.value > range.start,
+            modifier = Modifier.tvMenuFocus(tv),
         ) {
             FAIcon(FontAwesomeIcons.Solid.Minus, contentDescription = decreaseDescription)
         }
@@ -375,7 +395,36 @@ private fun AppearanceAdjustmentSlider(
             state = state,
             onValueChange = ::updateValue,
             onValueChangeFinished = onValueChangeFinished,
-            modifier = sliderModifier.weight(1f),
+            modifier = sliderModifier.weight(1f).tvMenuFocus(tv)
+                .then(
+                    if (tv) Modifier.onPreviewKeyEvent { event ->
+                        if (event.key == Key.DirectionUp || event.key == Key.DirectionDown) {
+                            if (event.type == KeyEventType.KeyDown) {
+                                if (pendingDpadChange) {
+                                    pendingDpadChange = false
+                                    onValueChangeFinished()
+                                }
+                                focusManager.moveFocus(if (event.key == Key.DirectionUp) FocusDirection.Up else FocusDirection.Down)
+                            }
+                            true
+                        } else if (event.key != Key.DirectionLeft && event.key != Key.DirectionRight) {
+                            false
+                        } else {
+                            if (event.type == KeyEventType.KeyDown) {
+                                val direction = if (event.key == Key.DirectionRight) 1f else -1f
+                                val next = (state.value + direction * step).coerceIn(range)
+                                if (next != state.value) {
+                                    updateValue(next)
+                                    pendingDpadChange = true
+                                }
+                            } else if (event.type == KeyEventType.KeyUp && pendingDpadChange) {
+                                pendingDpadChange = false
+                                onValueChangeFinished()
+                            }
+                            true
+                        }
+                    } else Modifier,
+                ),
         )
         IconButton(
             onClick = {
@@ -383,6 +432,7 @@ private fun AppearanceAdjustmentSlider(
                 onValueChangeFinished()
             },
             enabled = state.value < range.endInclusive,
+            modifier = Modifier.tvMenuFocus(tv),
         ) {
             FAIcon(FontAwesomeIcons.Solid.Plus, contentDescription = increaseDescription)
         }
