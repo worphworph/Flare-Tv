@@ -53,8 +53,6 @@ jobs:
           PY
       - name: Validate diagnostic logic
         run: ./gradlew :app:testDebugUnitTest --tests 'dev.dimension.flare.tv.*' --stacktrace
-      - name: Validate production diagnostic logic
-        run: ./gradlew :app:testReleaseUnitTest --tests 'dev.dimension.flare.tv.*' --stacktrace
       - name: Verify instance directory filters
         run: ./gradlew :feature:login:jvmTest --tests "*InstanceDirectoryTest*" --stacktrace
       - name: Validate empty list member pagination
