@@ -231,7 +231,7 @@ internal fun TvNativeListMembersScreen(accountType: AccountType.Specific, listId
                     items(matches, key = { it.key.toString() }) { profile ->
                         TvNativeMemberRow(profile, profile.key in base.orEmpty(), pending[profile.key], enabled) { toggle(profile) }
                     }
-                    if (append is LoadState.Error && followed != null) item {
+                    if (append is LoadState.Error) item {
                         OutlinedButton(onClick = followed::retry) { Text(stringResource(R.string.tv13_retry)) }
                     }
                     if (append is LoadState.NotLoading && append.endOfPaginationReached && matches.isEmpty()) item {
@@ -244,7 +244,7 @@ internal fun TvNativeListMembersScreen(accountType: AccountType.Specific, listId
                         key = { it.key.toString() }) { _, _, profile ->
                         TvNativeMemberRow(profile, profile.key in base.orEmpty(), pending[profile.key], enabled) { toggle(profile) }
                     }
-                    if (append is LoadState.Error && followed != null) item {
+                    if (append is LoadState.Error) item {
                         OutlinedButton(onClick = followed::retry) { Text(stringResource(R.string.tv13_retry)) }
                     }
                 }
