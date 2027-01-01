@@ -41,6 +41,7 @@ import dev.dimension.flare.ui.component.LocalGlobalAppearance
 import dev.dimension.flare.ui.component.LocalTimelineAppearance
 import dev.dimension.flare.ui.component.LocalTvNavigation
 import dev.dimension.flare.ui.component.status.LazyStatusVerticalStaggeredGrid
+import dev.dimension.flare.ui.component.status.LocalTvCardWorkObserver
 import dev.dimension.flare.ui.component.status.status
 import dev.dimension.flare.ui.model.UiTimelineV2
 import dev.dimension.flare.ui.model.UiMedia
@@ -75,6 +76,13 @@ class TvCenterNavigationTest {
     private fun exerciseFeed(withMedia: Boolean) {
         val pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBt0AAAAASUVORK5CYII="
         var window: Window? = null
+        val counts = linkedMapOf<Pair<String, String>, Long>()
+        val durations = linkedMapOf<String, Long>()
+        val observer: (String, String, Long) -> Unit = { key, kind, elapsed ->
+            val index = key to kind
+            counts[index] = (counts[index] ?: 0) + 1
+            durations[kind] = (durations[kind] ?: 0) + elapsed
+        }
         val template = createSampleStatus(createSampleUser()).copy(user = null, actions = persistentListOf(), images = persistentListOf())
         val posts = List(16) { index ->
             template.copy(
@@ -90,6 +98,7 @@ class TvCenterNavigationTest {
             val data = source.collectPagingState().value
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(1200.dp, 675.dp))) {
                 CompositionLocalProvider(
+                    LocalTvCardWorkObserver provides observer,
                     LocalTvNavigation provides true,
                     LocalGlobalAppearance provides GlobalAppearance(),
                     LocalTimelineAppearance provides TimelineAppearance(showTranslateButton = false),
@@ -107,12 +116,17 @@ class TvCenterNavigationTest {
         node(0).performSemanticsAction(SemanticsActions.RequestFocus) { it() }
         var current = 0
         fun startProbe(): TvDiagnosticFrameProbe? = compose.runOnIdle {
+            counts.clear(); durations.clear()
             window?.let { TvDiagnosticFrameProbe(it, Handler(Looper.getMainLooper()), 10_000L).also { probe -> probe.start() } }
         }
         fun finishProbe(label: String, probe: TvDiagnosticFrameProbe?) {
             compose.runOnIdle {
                 probe?.stop()
                 Log.i("FlareTvPerf", "media=$withMedia pass=$label ${probe?.result()}")
+                val totals = counts.entries.groupBy { it.key.second }.mapValues { (_, entries) -> entries.sumOf { it.value } }
+                val repeated = counts.entries.groupBy { it.key.second }.mapValues { (_, entries) -> entries.sumOf { (it.value - 1L).coerceAtLeast(0L) } }
+                Log.i("FlareTvPerf", "media=$withMedia pass=$label composeCounts=$totals repeatCounts=$repeated elapsedNanos=$durations")
+                assertTrue("Card instrumentation must observe real composition", counts.keys.any { it.second == "card-compose" })
             }
         }
         val firstPass = startProbe()

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
@@ -76,6 +78,9 @@ import dev.dimension.flare.ui.strings.composeString
 import dev.dimension.flare.ui.theme.PlatformTheme
 import kotlinx.coroutines.delay
 
+// Only supplied by the dedicated diagnostic fixture; no polling or logging in the normal feed.
+public val LocalTvCardWorkObserver = compositionLocalOf<((String, String, Long) -> Unit)?> { null }
+
 public enum class TvPostZone { Whole, Text, Media }
 
 public fun tvPostZoneAfterHorizontal(zone: TvPostZone, right: Boolean, hasMedia: Boolean): TvPostZone? =
@@ -85,6 +90,9 @@ public fun tvPostZoneAfterHorizontal(zone: TvPostZone, right: Boolean, hasMedia:
 
 @Composable
 internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester: FocusRequester, modifier: Modifier = Modifier) {
+    val observer = LocalTvCardWorkObserver.current
+    val key = item.stableItemKey.toString()
+    if (observer != null) SideEffect { observer(key, "card-compose", 0L) }
     val appearance = LocalTimelineAppearance.current
     val fontSizeDelta = LocalGlobalAppearance.current.fontSizeDiff
     val mediaScale = LocalGlobalAppearance.current.tvMediaScale.coerceIn(0.5f,1.3f)
@@ -216,7 +224,10 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
                 mediaRatio = media?.let { TvLanePolicy.previewAspectRatio(it.carouselAspectRatio) },
                 defaultMediaHeight = (if (single) 225.dp else 170.dp) * mediaScale,
                 textOnlyCap = textCap,
+                observer = observer,
+                observerKey = key,
                 header = {
+                if (observer != null) SideEffect { observer(key, "header-compose", 0L) }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         post.user?.avatar?.let { AvatarComponent(data = it, contentDescription = null, size = 26.dp) }
@@ -228,9 +239,11 @@ internal fun TvSplitTimelineCard(item: UiTimelineV2.TimelinePostItem, requester:
                 }
                 },
                 text = { cap, preferred ->
+                    if (observer != null) SideEffect { observer(key, "text-compose", 0L) }
                     TvParagraphPreview(body, textStyle, LocalTvPostParagraphSpacing.current, cap, Modifier.fillMaxWidth(), preferred)
                 },
                 mediaContent = {
+                    if (observer != null) SideEffect { observer(key, "media-compose", 0L) }
                     if (media != null) {
                         Box(Modifier.fillMaxSize().clip(textShape).background(Color.Black)) {
                             val preview = media.preview
@@ -279,11 +292,14 @@ private fun TvBalancedPreviewLayout(
     mediaRatio: Float?,
     defaultMediaHeight: Dp,
     textOnlyCap: Dp,
+    observer: ((String, String, Long) -> Unit)?,
+    observerKey: String,
     header: @Composable () -> Unit,
     text: @Composable (Dp, Dp?) -> Unit,
     mediaContent: @Composable () -> Unit,
 ) {
     SubcomposeLayout(modifier) { constraints ->
+        val started = if (observer != null) TimeSource.Monotonic.markNow() else null
         val width = constraints.maxWidth
         val gap = if (mediaRatio == null) 0 else 8.dp.roundToPx()
         val padding = 4.dp.roundToPx()
@@ -307,6 +323,7 @@ private fun TvBalancedPreviewLayout(
         val mediaPlace = if (mediaRatio != null && mediaWidth > 0 && mediaHeight > 0) subcompose("media", mediaContent)
             .single().measure(Constraints.fixed(mediaWidth, mediaHeight)) else null
         val contentHeight = maxOf(leftHeight, (mediaPlace?.height ?: 0) + 4.dp.roundToPx())
+        if (started != null) observer?.invoke(observerKey, "layout", started.elapsedNow().inWholeNanoseconds)
         layout(width, contentHeight.coerceIn(constraints.minHeight, constraints.maxHeight)) {
             headerPlace.placeRelative(padding, padding)
             textPlace?.placeRelative(padding, textStart)
